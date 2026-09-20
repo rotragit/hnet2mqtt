@@ -379,3 +379,25 @@ labels the C1 HEAT and C2 HEAT min/max pairs; neighboring COOL/DHW/Pool pairs
 are published as candidates rather than silently promoted to proven semantics.
 The latest valid OP60/OP65 raw frames are persisted locally because these frames
 are rare and are not guaranteed to be resent after a daemon restart.
+
+## External references
+
+### Alessio Valeri — Hisense H-Link Protocol documentation/wiki
+
+Public protocol research and documentation by Alessio Valeri have been used as
+an external reference and comparison source during protocol analysis:
+
+<https://dev.alessiovaleri.it/projects/hisense-h-link-protocol/wiki>
+
+Individual mappings in this repository are classified independently according
+to evidence collected from H-NET captures, controlled tests and cross-checks.
+Where a mapping or field layout is taken directly from, or specifically
+corroborated by, Alessio's published work, the relevant technical notes retain
+that attribution.
+
+### P1P2MQTT bridge — Arnold
+
+The P1P2MQTT bridge provides access to the raw H-NET/P1P2 traffic consumed by
+`hnet2mqtt`. The bridge firmware, its maintenance and any firmware-specific
+patches are outside the scope of this repository and remain part of the
+P1P2MQTT project.

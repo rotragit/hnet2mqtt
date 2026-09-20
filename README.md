@@ -506,3 +506,24 @@ waiting for a physical POOL-bit shadow: CYCLE ENABLE bit 4 (`0x08`) is forced to
 Detailed protocol history, current mappings, energy/COP rationale, validation method and open reverse-engineering questions are maintained under [`Documentation/`](Documentation/README.md).
 
 Starting with v0.5.5, protocol/behavior changes must update the relevant documentation in the same release; see [`Documentation/MAINTENANCE.md`](Documentation/MAINTENANCE.md).
+
+## Acknowledgements
+
+This project is based on independent reverse-engineering and testing of the
+Hisense H-NET / H-Link protocol.
+
+Special thanks to **Alessio Valeri** for making his Hisense H-Link protocol
+research and documentation publicly available. His work has been a valuable
+external reference for understanding the protocol and for cross-checking
+observations made during the development of `hnet2mqtt`.
+
+Special thanks also to **Arnold**, developer and maintainer of the
+**P1P2MQTT bridge**, which provides the raw H-NET traffic consumed by
+`hnet2mqtt` for decoding, testing and validation.
+
+`hnet2mqtt` is an independent external decoder and does not include the
+P1P2MQTT firmware or firmware patches.
+
+Unless explicitly stated otherwise, protocol mappings marked as confirmed,
+candidate or experimental in this repository refer to validation work
+performed within the `hnet2mqtt` project.
