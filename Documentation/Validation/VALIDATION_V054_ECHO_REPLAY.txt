@@ -1,0 +1,11 @@
+=== H-NET v0.5.4 TX echo/origin replay ===
+echo_window_seconds=15.0
+self_origin_window_seconds=60.0
+tx_intents=68205
+raw_frames=335246
+matched_echoes=65513
+slow_echoes=7713
+max_echo_latency_ms=14543.0
+semantic_self_origin_frames=8
+external_remote_frames=22
+capture_parse_anomalies=1

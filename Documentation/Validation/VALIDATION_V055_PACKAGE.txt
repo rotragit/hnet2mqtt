@@ -1,0 +1,19 @@
+hnet2mqtt v0.5.5 package validation
+
+VERSION = "0.5.5": PASS
+Python compile (top-level + firmware helpers): PASS
+Shell syntax (installer/rollback/run/stop): PASS
+Offline self-test: PASS
+Discovery manifest v0.5.5: PASS (see VALIDATION_V055_DISCOVERY_MANIFEST.txt)
+Long-capture candidate-energy arithmetic: PASS (see VALIDATION_V055_LONG_CAPTURE.txt)
+Documentation tree present and indexed: PASS
+Documentation maintenance policy present: PASS
+Release/validation/reference documentation copied under Documentation/: PASS
+Upgrade installer source: ~/hnet2mqtt_v0_5_4
+Upgrade target: ~/hnet2mqtt_v0_5_5
+Rollback target: v0.5.4
+
+Scope note: candidate residual-load/COP profile support is monobloc-only in v0.5.5; split systems remain out of scope.
+
+Post-release documentation update 2026-09-20:
+Full-day 2026-09-19 energy reconstruction documented: PASS (Documentation/Validation/VALIDATION_V055_FULL_DAY_20260919.md)

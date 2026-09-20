@@ -1,0 +1,6 @@
+hnet2mqtt v0.5.5 discovery manifest validation
+manifest_version=0.5.5
+allowed_entries=135
+emitted_entries=112
+emitted_missing_from_manifest=0
+PASS

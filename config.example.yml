@@ -1,0 +1,244 @@
+mqtt:
+  broker: "${MQTT_BROKER:-127.0.0.1}"
+  port: 1883
+  username: "${MQTT_USER:-}"
+  password: "${MQTT_PASSWORD:-}"
+  client_id: "hnet2mqtt"
+  input_topic: "P1P2/R/P1P2MQTT/bridge0"
+  write_topic: "P1P2/W"
+  publish_prefix: "hisense_hnet"
+  keepalive: 60
+  qos: 0
+  retain: true
+  clear_volatile_retained_on_connect: true
+
+# Explicit values here win over auto-learning. Leave as "auto" normally.
+addresses:
+  remote_system: "auto"
+  system_controller: "auto"
+  remote_aux: "auto"
+  aux_controller: "auto"
+  remote_discovery: "auto"
+  remote_odu: "auto"
+  odu_controller: "auto"
+  idu_unit: "auto"
+  odu_unit: "auto"
+
+
+# Physical heat-pump profile used only by candidate energy estimation.
+# Leave model=auto for generic installations. The built-in AHZ-044HCDS1
+# coefficients are experimental measurements from one reference monobloc.
+# Other models/topologies can still enable the estimator by supplying all
+# candidate_cop coefficients explicitly; see examples/split_energy_experimental.yml.
+unit:
+  topology: auto
+  model: auto
+
+
+# Installation-aware service profile.
+# true/false is authoritative. "auto" starts UNKNOWN and can only become
+# PRESENT from positive bus evidence; absence is never inferred from silence.
+# Keep services on auto in the generic examples. Set true/false only when the
+# installation is known; positive bus evidence may promote auto to PRESENT,
+# while silence is never used to infer ABSENT.
+installation:
+  services:
+    cycle1: auto
+    cycle2: auto
+    dhw: auto
+    pool: auto
+  # If true, HA entities for UNKNOWN services are still published. Explicitly
+  # absent services are always removed from MQTT Discovery with retained tombstones.
+  publish_unknown_entities: true
+
+# Documented Hi-Mit defaults from Alessio Valeri's reverse engineering.
+# These are candidates, not assumed peer/controller addresses.
+controller_profile_cache:
+  enabled: true
+  path: ./hnet2mqtt_controller_profile.json
+
+fallback_addresses:
+  remote_system: 0x29       # decimal 41
+  remote_aux: 0x2f          # decimal 47
+  remote_discovery: 0x39    # decimal 57
+  remote_odu: 0x3f          # decimal 63
+  system_controller: null
+  aux_controller: null
+  odu_controller: null
+  idu_unit: 0x32            # decimal 50 in Alessio documentation; learned by signature
+  odu_unit: 0x23            # decimal 35
+
+learning:
+  passive_seconds: 65
+  physical_remote_timeout: 90
+  active_probe: true
+  probe_interval: 10
+  probe_attempts: 3
+
+virtual_remote:
+  enabled: true
+
+  # Do not assume the physical Hi-Mit is absent merely because a short passive
+  # test did not see it.  Takeover is allowed only after this much continuous
+  # observation without a physical 0x29 frame/ACK, unless --force-virtual-remote
+  # is explicitly used.
+  absence_confirm_seconds: 65
+  keepalive_interval: 30
+  status_poll_interval: 60
+  min_tx_gap: 1.0
+
+  # P1P2MQTT reports our writes on the RX topic. Keep expected echoes long
+  # enough to survive temporary broker/bridge buffering. Echoes slower than
+  # the threshold are counted diagnostically but are still suppressed.
+  tx_echo_timeout_seconds: 15.0
+  # Longer non-consuming ledger: a delayed/duplicate local TX remains self-origin
+  # even after the one-shot echo entry was consumed.
+  self_origin_window_seconds: 60.0
+  tx_echo_slow_threshold_seconds: 3.0
+
+  # Preferred for Hi-Mit replacement: the ATmega/P1P2Monitor firmware emits
+  # SRC,06 locally for System Controller data frames. This avoids the MQTT
+  # round trip, which is too slow for H-NET/HBS ACK timing. Enable this ONLY
+  # when the bridge firmware provides the required fast local ACK and the physical
+  # Hi-Mit is disconnected, otherwise two remotes could ACK the same frame.
+  firmware_auto_ack: false
+  # Keep AUX polling disabled in the generic/read-only profile. It requires
+  # the installation-specific HNET_MONITORACK firmware hook.
+  aux_poll_enabled: false
+  aux_poll_interval: 12.0
+  firmware_auto_ack_aux: false
+
+  # Deprecated diagnostic fallback: ask Python to ACK via MQTT. Kept only for
+  # experiments; measured latency was too high on the reference installation.
+  mqtt_ack_experimental: false
+
+# Writes are disabled by default until auto-learning/read-only operation has
+# been validated on the installation. Set true when ready.
+control:
+  enabled: false
+
+  # v0.5.3 safety gate: reject new state-changing writes when a non-zero
+  # System parameter that is not yet mapped for Remote Command preservation is active.
+  # Existing lock-release fail-safe behavior is not disabled by this guard.
+  block_on_unmapped_state: true
+
+  # v0.4 control transaction: every write is sent with WRITE_LOCK1/2 ON and
+  # must finish with a WRITE_LOCK1/2 OFF frame.  If the requested state is not
+  # confirmed quickly, the daemon prioritizes releasing the lock.
+  transaction:
+    unlock_settle_seconds: 0.20
+    command_timeout: 1.20
+    unlock_confirm_timeout: 1.00
+    unlock_attempts: 2
+    # Build every state-changing write from a fresh full OP61 snapshot. A single
+    # HA/MQTT command queues the requested change, requests OP61, waits for the
+    # chained System Controller replies to become quiet, then sends the locked
+    # command automatically. No second click is required.
+    always_refresh_before_write: true
+    max_status_age_seconds: 5.0
+    refresh_wait_timeout: 5.0
+    post_status_chain_settle_seconds: 0.15
+
+  controller_limits:
+    # Prefer only high-confidence OP65 limits by default. Current public
+    # documentation explicitly identifies the HEAT limits for C1/C2.
+    prefer_learned: true
+    min_confidence: 90
+    use_candidate_limits: false
+
+  limits:
+    # Installation-specific safety limits: edit before enabling control.
+    cycle1_setpoint: {min: 5, max: 60, step: 1}
+    cycle2_setpoint: {min: 5, max: 60, step: 1}
+    dhw_setpoint: {min: 30, max: 60, step: 1}
+    pool_setpoint: {min: 5, max: 40, step: 1}
+    room_setpoint: {min: 10, max: 30, step: 1}
+
+
+# Internal reverse-engineering capture. One append-only NDJSON file per local day.
+# This replaces the need for a separate mosquitto_sub process during long runs.
+capture:
+  enabled: true
+  directory: "./captures"
+  file_prefix: "hnet_capture"
+  timezone: "Europe/Rome"
+  include_raw_bus: true
+  include_decoded_mqtt: true
+  include_commands: true
+  # HA discovery payloads are very repetitive and not useful for protocol analysis.
+  include_discovery: false
+  # Flush each line immediately; fsync periodically to limit data loss without
+  # forcing a physical disk sync for every H-NET frame.
+  flush_each_event: true
+  fsync_interval_seconds: 30
+
+telemetry:
+  freshness_seconds:
+    system: 3900
+    aux: 60
+    idu: 3900
+    odu: 180
+    odu_controller: 1800
+
+# AUX OP6C f[40] is a WATER FLOW-related raw byte, but controlled comparison
+# with the wired controller disproved the old direct-L/min interpretation.
+# raw*0.1 m3/h is retained only as an explicitly-candidate engineering scale.
+#
+# Thermal integration is OFF by default in v0.5.2: the decoded IDU inlet/outlet
+# temperatures are too sparse (~hourly on the reference unit) for credible
+# continuous kWh integration. Prefer future native Hisense capacity/power/COP
+# decoding; enable this local integrator only for explicit experiments.
+energy:
+  enabled: true
+  aux_flow_scale_m3h_per_raw: 0.1
+
+  # v0.5.5 native/event-driven candidate COP estimator. Explicit numeric values
+  # override the selected monobloc profile. With unit.model=AHZ-044HCDS1 the
+  # profile supplies 0x0A scale=0.05 kW/raw, 8 W standby, 99 W circulation-only
+  # whole-unit residual and 82 W outdoor-fan fallback. All remain candidates.
+  candidate_cop:
+    enabled: false
+    thermal_0a_kw_per_raw: auto
+    standby_w: auto
+    circulation_w: auto
+    fan_fallback_w: auto
+    max_integration_gap_seconds: 120
+    state_file: ./hnet2mqtt_candidate_energy.json
+    persist_state: true
+    persist_interval_seconds: 60
+
+  # Legacy hydraulic delta-T integrator; still off by default.
+  thermal_metering_enabled: false
+  flow_scale_lpm_per_raw: 1.0
+  flow_stale_seconds: 60
+  min_valid_flow_lpm: 0.1
+  sensor_stale_seconds: 90
+  max_sample_gap_seconds: 90
+  max_flow_lpm: 80
+  max_abs_delta_t_c: 30
+  max_abs_power_kw: 30
+  service_min_confidence: 70
+  timezone: "Europe/Rome"
+  state_file: "./hnet2mqtt_energy.json"
+  persist_state: true
+  persist_interval_seconds: 60
+  history_days: 14
+  # Native IDU OP93 -> ODU OP94 is observed at roughly this cadence. The
+  # 2026-09-12/13 capture corpus shows bytes 15..16 follow the preceding OP93
+  # request window rather than an instantaneous sample. v0.5.2 exposes the
+  # 1-raw ~= 1-Wh scale only as an explicitly named candidate. Average power is
+  # computed from paired OP93 request intervals, never from an OP94-to-OP94 gap.
+  op94_nominal_interval_seconds: 300
+  op94_interval_tolerance_seconds: 90
+  op94_response_timeout_seconds: 2.0
+  op94_freshness_seconds: 420
+
+home_assistant:
+  discovery: true
+  discovery_prefix: "homeassistant"
+  node_id: "hisense_hnet"
+  device_name: "Hisense H-NET"
+  publish_unobserved_telemetry: false
+
+logging:
+  level: "INFO"

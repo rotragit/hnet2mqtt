@@ -1,0 +1,19 @@
+=== H-NET v0.5.5 AUX sequence replay ===
+polls=40904 controller_acks=40902 statuses=40877 remote_acks=40793
+complete_sequences=40793
+poll_to_status_ms median=71.339 max=1999.086
+status_to_remote_ack_ms median=3.828 max=1648.423
+poll_interval_s median=12.041
+dhw_temperature_c min=32 max=55 samples=40877
+completion_rate=99.73%
+capture_anomalies=111
+  captures/hnet_capture_2026-09-12.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: AUX sequence timed out after poll
+  captures/hnet_capture_2026-09-13.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: AUX sequence timed out after poll
+  captures/hnet_capture_2026-09-13.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: new AUX poll before prior sequence completed
+  captures/hnet_capture_2026-09-13.ndjson: AUX sequence timed out after poll

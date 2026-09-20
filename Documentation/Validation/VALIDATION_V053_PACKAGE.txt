@@ -1,0 +1,50 @@
+hnet2mqtt v0.5.3 package validation
+==================================
+
+[version]
+VERSION = "0.5.3"
+
+[python compile]
+PASS
+
+[shell syntax]
+PASS
+
+[offline selftest]
+hnet2mqtt v0.5.3 offline self-test: PASS
+  - internal daily NDJSON capture primitive: OK
+  - OP61 parameters 23..37 raw retention + OP63 extended raw IDs: OK
+  - Cycle 1/2 Water ECO read-only bit decode: OK
+  - conservative unmapped-state write preservation guard: OK
+  - known DHW ON locked frame: OK
+  - known lock release frame: OK
+  - WRITE_LOCK1/2 decode: OK
+  - OP60 topology + OP65 controller limits: OK
+  - firmware-local ACK classification / no software double-ACK: OK
+  - AUX/IDU/ODU/F3 telemetry samples + Alessio ODU offsets: OK
+  - OP93/OP94 paired bucket timing + candidate Wh/W decode: OK
+  - virtual AUX poll + firmware ACK classification: OK
+  - AUX polling firmware-safety gate: OK
+  - completed transaction does not block AUX polling: OK
+  - unified firmware ERROR_BE/RB81/System+AUX ACK installer: OK
+  - observation-driven HA telemetry discovery: OK
+  - installation-aware service inference + Pool absence handling: OK
+  - verified AUX water flow + WP1 PWM semantics + legacy alias removal: OK
+  - zero-flow/stale energy invalidation: OK
+  - volatile retained cleanup + telemetry freshness: OK
+  - fresh-status queued control flow: OK
+  - transactional lock -> command -> unlock: OK
+  - timeout fail-safe unlock preserves observed state: OK
+  - dry-run TX echo-suppression fix: OK
+  - TX echo suppression primitive: OK
+  - six-second delayed TX echo regression: OK
+  - live firmware ACK conflict reset: OK
+
+[firmware delta vs v0.5.2]
+NONE - firmware directory unchanged
+
+[requirements delta vs v0.5.2]
+NONE - requirements unchanged
+
+[discovery manifest content]
+UNCHANGED - no new Home Assistant discovery entities

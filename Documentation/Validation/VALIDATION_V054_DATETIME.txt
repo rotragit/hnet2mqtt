@@ -1,0 +1,14 @@
+hnet2mqtt v0.5.4 controller date/time corpus validation
+op93_seen=1668 op93_decode_invalid=0
+op94_seen=1667 op94_decode_invalid=0
+op93_op94_pairs_within_2s=1665 timestamp_bytes_match=1665
+examples:
+  OP93 9A613159 2026-09-12T17:25
+  OP94 9A613159 2026-09-12T17:25
+  OP93 9A61315E 2026-09-12T17:30
+  OP94 9A61315E 2026-09-12T17:30
+  OP94 9A613163 2026-09-12T17:35
+  OP94 9A613168 2026-09-12T17:40
+  OP94 9A61316D 2026-09-12T17:45
+  OP94 9A613172 2026-09-12T17:50
+PASS

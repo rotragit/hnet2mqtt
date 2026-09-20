@@ -1,0 +1,29 @@
+HISTORICAL / SUPERSEDED BY v0.5.1
+The OP94 Wh/kW interpretation validated here was only a v0.5.0 software hypothesis and was withdrawn after the 2026-09-10 independent-meter comparison.
+
+hnet2mqtt v0.5.0 OP93/OP94 offline validation
+================================================
+
+Historical checksum-valid samples used by the regression:
+
+OP93 request:
+19000D01010100939AA02E43C8
+
+OP94 idle response:
+23002B010001FF949AA02E439AA02E00009AA02D0000000000000000000000000000000000000000000014
+
+The OP94 regression modifies frame bytes 15..16 to 00 97 (151 decimal),
+recomputes the H_SERIES checksum and verifies:
+
+- OP93 signature detection: PASS
+- OP94 43-byte signature detection: PASS
+- big-endian OP94 candidate raw decode: 151
+- electrical_energy_5min_candidate_wh: 151
+- electrical_power_5min_candidate_kw at 300 s: 1.812
+- Home Assistant electrical-power discovery uses independent OP94 freshness: PASS
+- volatile retained cleanup includes OP94 candidate/diagnostic topics: PASS
+
+Interpretation status: CANDIDATE, not protocol-verified.
+The 16-bit field position and strong five-minute electrical-energy interpretation
+are based on capture correlation/transient analysis. External meter comparison
+on additional installations is still required.

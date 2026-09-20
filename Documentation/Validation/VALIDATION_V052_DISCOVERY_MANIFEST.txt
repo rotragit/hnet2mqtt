@@ -1,0 +1,6 @@
+Discovery manifest validation: PASS
+Generated with all four installation services present, control enabled,
+experimental thermal metering enabled and unobserved telemetry publication on.
+Supported Home Assistant discovery objects: 109
+The generated component/object-id set exactly matches
+mqtt_discovery_manifest_v0.5.2.json.

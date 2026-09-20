@@ -1,0 +1,550 @@
+{
+  "allowed_discovery": [
+    {
+      "component": "binary_sensor",
+      "object_id": "aux_poll_active",
+      "state_topic_suffix": "diagnostic/aux_poll_active"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "aux_telemetry_fresh",
+      "state_topic_suffix": "diagnostic/aux_telemetry_fresh"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "controller_locked",
+      "state_topic_suffix": "state/controller_locked"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "cycle1_enabled",
+      "state_topic_suffix": "state/cycle1_enabled"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "cycle2_enabled",
+      "state_topic_suffix": "state/cycle2_enabled"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "derived_cycle1_active_candidate",
+      "state_topic_suffix": "derived/cycle1_active_candidate"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "derived_cycle2_active_candidate",
+      "state_topic_suffix": "derived/cycle2_active_candidate"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "derived_dhw_heating_candidate",
+      "state_topic_suffix": "derived/dhw_heating_candidate"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "derived_pool_active_candidate",
+      "state_topic_suffix": "derived/pool_active_candidate"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "dhw_enabled",
+      "state_topic_suffix": "state/dhw_enabled"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "energy_op94_candidate_valid",
+      "state_topic_suffix": "energy/op94_candidate_valid"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "energy_valid",
+      "state_topic_suffix": "energy/valid"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "firmware_auto_ack",
+      "state_topic_suffix": "diagnostic/firmware_auto_ack"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "firmware_auto_ack_aux_configured",
+      "state_topic_suffix": "diagnostic/firmware_auto_ack_aux_configured"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "firmware_auto_ack_configured",
+      "state_topic_suffix": "diagnostic/firmware_auto_ack_configured"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "firmware_auto_ack_conflict",
+      "state_topic_suffix": "diagnostic/firmware_auto_ack_conflict"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "idu_telemetry_fresh",
+      "state_topic_suffix": "diagnostic/idu_telemetry_fresh"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "odu_controller_telemetry_fresh",
+      "state_topic_suffix": "diagnostic/odu_controller_telemetry_fresh"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "odu_telemetry_fresh",
+      "state_topic_suffix": "diagnostic/odu_telemetry_fresh"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "op94_bucket_basis_valid",
+      "state_topic_suffix": "diagnostic/op94_bucket_basis_valid"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "op94_fresh",
+      "state_topic_suffix": "diagnostic/op94_fresh"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "op94_interval_valid",
+      "state_topic_suffix": "diagnostic/op94_interval_valid"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "physical_himit_present",
+      "state_topic_suffix": "diagnostic/physical_himit_present"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "pump_running",
+      "state_topic_suffix": "state/pump_running"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "system_telemetry_fresh",
+      "state_topic_suffix": "diagnostic/system_telemetry_fresh"
+    },
+    {
+      "component": "binary_sensor",
+      "object_id": "virtual_remote_active",
+      "state_topic_suffix": "diagnostic/virtual_remote_active"
+    },
+    {
+      "component": "button",
+      "object_id": "release_lock",
+      "state_topic_suffix": null
+    },
+    {
+      "component": "number",
+      "object_id": "cycle1_setpoint_control",
+      "state_topic_suffix": "state/cycle1_setpoint"
+    },
+    {
+      "component": "number",
+      "object_id": "cycle2_setpoint_control",
+      "state_topic_suffix": "state/cycle2_setpoint"
+    },
+    {
+      "component": "number",
+      "object_id": "dhw_setpoint_control",
+      "state_topic_suffix": "state/dhw_setpoint"
+    },
+    {
+      "component": "number",
+      "object_id": "pool_setpoint_control",
+      "state_topic_suffix": "state/pool_setpoint"
+    },
+    {
+      "component": "select",
+      "object_id": "mode_control",
+      "state_topic_suffix": "state/mode"
+    },
+    {
+      "component": "sensor",
+      "object_id": "addresses",
+      "state_topic_suffix": "diagnostic/addresses"
+    },
+    {
+      "component": "sensor",
+      "object_id": "aux_dhw_temperature",
+      "state_topic_suffix": "telemetry/aux/dhw_temperature"
+    },
+    {
+      "component": "sensor",
+      "object_id": "aux_last_seen_age_seconds",
+      "state_topic_suffix": "diagnostic/aux_last_seen_age_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "aux_status_seen_count",
+      "state_topic_suffix": "diagnostic/aux_status_seen_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "aux_water_flow_l_min",
+      "state_topic_suffix": "telemetry/aux/water_flow_l_min"
+    },
+    {
+      "component": "sensor",
+      "object_id": "aux_water_temperature",
+      "state_topic_suffix": "telemetry/aux/water_temperature"
+    },
+    {
+      "component": "sensor",
+      "object_id": "aux_wp1_pwm_command_percent",
+      "state_topic_suffix": "telemetry/aux/wp1_pwm_command_percent"
+    },
+    {
+      "component": "sensor",
+      "object_id": "capture",
+      "state_topic_suffix": "diagnostic/capture"
+    },
+    {
+      "component": "sensor",
+      "object_id": "controller_configuration",
+      "state_topic_suffix": "diagnostic/controller_configuration"
+    },
+    {
+      "component": "sensor",
+      "object_id": "controller_limits",
+      "state_topic_suffix": "diagnostic/controller_limits"
+    },
+    {
+      "component": "sensor",
+      "object_id": "cycle1_setpoint",
+      "state_topic_suffix": "state/cycle1_setpoint"
+    },
+    {
+      "component": "sensor",
+      "object_id": "cycle2_setpoint",
+      "state_topic_suffix": "state/cycle2_setpoint"
+    },
+    {
+      "component": "sensor",
+      "object_id": "cycle_mode_raw",
+      "state_topic_suffix": "state/cycle_mode_raw"
+    },
+    {
+      "component": "sensor",
+      "object_id": "derived_active_service_candidate",
+      "state_topic_suffix": "derived/active_service_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "derived_active_service_confidence",
+      "state_topic_suffix": "derived/active_service_confidence"
+    },
+    {
+      "component": "sensor",
+      "object_id": "derived_active_service_reason",
+      "state_topic_suffix": "derived/active_service_reason"
+    },
+    {
+      "component": "sensor",
+      "object_id": "derived_thermal_direction_candidate",
+      "state_topic_suffix": "derived/thermal_direction_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "dhw_setpoint",
+      "state_topic_suffix": "state/dhw_setpoint"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_cycle1_thermal_energy_today_candidate_kwh",
+      "state_topic_suffix": "energy/cycle1_thermal_energy_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_cycle2_thermal_energy_today_candidate_kwh",
+      "state_topic_suffix": "energy/cycle2_thermal_energy_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_delta_t_candidate_c",
+      "state_topic_suffix": "energy/delta_t_candidate_c"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_dhw_thermal_energy_today_candidate_kwh",
+      "state_topic_suffix": "energy/dhw_thermal_energy_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_electrical_energy_interval_candidate_wh",
+      "state_topic_suffix": "energy/electrical_energy_interval_candidate_wh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_electrical_power_avg_candidate_w",
+      "state_topic_suffix": "energy/electrical_power_avg_candidate_w"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_pool_thermal_energy_today_candidate_kwh",
+      "state_topic_suffix": "energy/pool_thermal_energy_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_thermal_energy_net_today_candidate_kwh",
+      "state_topic_suffix": "energy/thermal_energy_net_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_thermal_energy_today_candidate_kwh",
+      "state_topic_suffix": "energy/thermal_energy_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_thermal_energy_total_candidate_kwh",
+      "state_topic_suffix": "energy/thermal_energy_total_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_thermal_power_abs_candidate_kw",
+      "state_topic_suffix": "energy/thermal_power_abs_candidate_kw"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_thermal_power_candidate_kw",
+      "state_topic_suffix": "energy/thermal_power_candidate_kw"
+    },
+    {
+      "component": "sensor",
+      "object_id": "energy_unknown_thermal_energy_today_candidate_kwh",
+      "state_topic_suffix": "energy/unknown_thermal_energy_today_candidate_kwh"
+    },
+    {
+      "component": "sensor",
+      "object_id": "error_code",
+      "state_topic_suffix": "state/error_code"
+    },
+    {
+      "component": "sensor",
+      "object_id": "firmware_auto_ack_aux_seen_count",
+      "state_topic_suffix": "diagnostic/firmware_auto_ack_aux_seen_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "firmware_auto_ack_seen_count",
+      "state_topic_suffix": "diagnostic/firmware_auto_ack_seen_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_ambient_temperature_candidate",
+      "state_topic_suffix": "telemetry/idu/ambient_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_gas_temperature_candidate",
+      "state_topic_suffix": "telemetry/idu/gas_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_last_seen_age_seconds",
+      "state_topic_suffix": "diagnostic/idu_last_seen_age_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_liquid_temperature_candidate",
+      "state_topic_suffix": "telemetry/idu/liquid_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_phex_out_temperature_candidate",
+      "state_topic_suffix": "telemetry/idu/phex_out_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_requested_pump_pwm_raw",
+      "state_topic_suffix": "telemetry/idu/requested_pump_pwm_raw"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_water_flow_raw",
+      "state_topic_suffix": "telemetry/idu/water_flow_raw"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_water_inlet_temperature_candidate",
+      "state_topic_suffix": "telemetry/idu/water_inlet_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_water_out_temperature_candidate",
+      "state_topic_suffix": "telemetry/idu/water_out_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "idu_water_setpoint",
+      "state_topic_suffix": "telemetry/idu/water_setpoint"
+    },
+    {
+      "component": "sensor",
+      "object_id": "installation",
+      "state_topic_suffix": "diagnostic/installation"
+    },
+    {
+      "component": "sensor",
+      "object_id": "last_transaction",
+      "state_topic_suffix": "diagnostic/last_transaction"
+    },
+    {
+      "component": "sensor",
+      "object_id": "mode",
+      "state_topic_suffix": "state/mode"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_compressor_current_a",
+      "state_topic_suffix": "telemetry/odu/compressor_current_a"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_compressor_frequency_hz",
+      "state_topic_suffix": "telemetry/odu/compressor_frequency_hz"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_controller_last_seen_age_seconds",
+      "state_topic_suffix": "diagnostic/odu_controller_last_seen_age_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_discharge_temperature",
+      "state_topic_suffix": "telemetry/odu/discharge_temperature"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_evap_gas_temperature",
+      "state_topic_suffix": "telemetry/odu/evap_gas_temperature"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_evo_percent",
+      "state_topic_suffix": "telemetry/odu/evo_percent"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_idu_liquid_temperature_candidate",
+      "state_topic_suffix": "telemetry/odu/idu_liquid_temperature_candidate"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_last_seen_age_seconds",
+      "state_topic_suffix": "diagnostic/odu_last_seen_age_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_op94_value_raw",
+      "state_topic_suffix": "telemetry/odu/op94_value_raw"
+    },
+    {
+      "component": "sensor",
+      "object_id": "odu_outdoor_temperature",
+      "state_topic_suffix": "telemetry/odu/outdoor_temperature"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op93_interval_seconds",
+      "state_topic_suffix": "diagnostic/op93_interval_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op93_seen_count",
+      "state_topic_suffix": "diagnostic/op93_seen_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_bucket_basis_seconds",
+      "state_topic_suffix": "diagnostic/op94_bucket_basis_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_interval_seconds",
+      "state_topic_suffix": "diagnostic/op94_interval_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_last_seen_age_seconds",
+      "state_topic_suffix": "diagnostic/op94_last_seen_age_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_missing_response_count",
+      "state_topic_suffix": "diagnostic/op94_missing_response_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_paired_count",
+      "state_topic_suffix": "diagnostic/op94_paired_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_response_latency_ms",
+      "state_topic_suffix": "diagnostic/op94_response_latency_ms"
+    },
+    {
+      "component": "sensor",
+      "object_id": "op94_unpaired_response_count",
+      "state_topic_suffix": "diagnostic/op94_unpaired_response_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "pool_setpoint",
+      "state_topic_suffix": "state/pool_setpoint"
+    },
+    {
+      "component": "sensor",
+      "object_id": "system_last_seen_age_seconds",
+      "state_topic_suffix": "diagnostic/system_last_seen_age_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "tx_echo_latency_ms",
+      "state_topic_suffix": "diagnostic/tx_echo_latency_ms"
+    },
+    {
+      "component": "sensor",
+      "object_id": "tx_echo_max_latency_ms",
+      "state_topic_suffix": "diagnostic/tx_echo_max_latency_ms"
+    },
+    {
+      "component": "sensor",
+      "object_id": "tx_echo_slow_count",
+      "state_topic_suffix": "diagnostic/tx_echo_slow_count"
+    },
+    {
+      "component": "sensor",
+      "object_id": "tx_echo_suppressed",
+      "state_topic_suffix": "diagnostic/tx_echo_suppressed"
+    },
+    {
+      "component": "sensor",
+      "object_id": "tx_echo_window_seconds",
+      "state_topic_suffix": "diagnostic/tx_echo_window_seconds"
+    },
+    {
+      "component": "sensor",
+      "object_id": "water_pump_config_raw",
+      "state_topic_suffix": "state/water_pump_config_raw"
+    },
+    {
+      "component": "switch",
+      "object_id": "cycle1",
+      "state_topic_suffix": "state/cycle1_enabled"
+    },
+    {
+      "component": "switch",
+      "object_id": "cycle2",
+      "state_topic_suffix": "state/cycle2_enabled"
+    },
+    {
+      "component": "switch",
+      "object_id": "dhw",
+      "state_topic_suffix": "state/dhw_enabled"
+    }
+  ],
+  "version": "0.5.2"
+}

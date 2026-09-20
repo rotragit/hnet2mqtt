@@ -1,0 +1,29 @@
+hnet2mqtt v0.5.5 long-capture candidate-energy validation
+
+Source: user snapshot hnet_sofar.log.gz, 2026-09-18 23:36:17 through 2026-09-19 19:39:07.
+Analysis day: 2026-09-19.
+
+Observed event counts on 2026-09-19:
+- sparse IDU parameter/value frames: 3289
+- short ODU parameter/value frames: 250
+- OP94 frames: 235
+
+Candidate integration using the v0.5.5 AHZ-044HCDS1 profile:
+- IDU 0x0A thermal, scale 0.05 kW/raw: 16.77743 kWh
+- native wired-controller Output Total(Day) reported by user: 17.0 kWh
+- difference: -0.22257 kWh (-1.31%)
+
+Electrical reconstruction:
+- OP94 candidate energy: 4.58100 kWh
+- circulation-state residual, 99 W while AUX flow_raw > 0: 0.32945 kWh
+- standby residual, 8 W while AUX flow_raw == 0: 0.13017 kWh
+- outdoor-fan fallback, 82 W while compressor frequency > 0: 0.25960 kWh
+- corrected electrical candidate: 5.30022 kWh
+- external whole-unit meter reported by user: 5.30 kWh
+
+Important: the 82 W fan fallback was calibrated from the same day's residual and is not an independent validation of fan power. The purpose of v0.5.5 is to keep each contribution explicit/configurable until fan step/RPM is decoded.
+
+Candidate corrected COP through the snapshot:
+- 16.77743 / 5.30022 = 3.1654
+
+All values remain candidate/estimate semantics.

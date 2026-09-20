@@ -1,0 +1,8 @@
+=== H-NET v0.5.1 AUX sequence replay ===
+polls=40 controller_acks=40 statuses=40 remote_acks=40
+complete_sequences=40
+poll_to_status_ms median=67.643 max=155.319
+status_to_remote_ack_ms median=5.264 max=37.227
+poll_interval_s median=12.034
+dhw_temperature_c min=53 max=53 samples=40
+completion_rate=100.00%

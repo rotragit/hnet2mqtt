@@ -1,0 +1,23 @@
+# Experimental energy-estimator overrides for comparing a split installation
+# with the AHZ-044HCDS1 monobloc reference profile.
+#
+# These coefficients are NOT validated for split systems. They are intentionally
+# copied from the reference monobloc so that differences can be measured.
+# They affect only published estimates; they do not control the heat pump.
+
+unit:
+  topology: split
+  model: AHW-080HCDS1+AHM-080HCDSAA
+
+energy:
+  enabled: true
+  candidate_cop:
+    enabled: true
+    thermal_0a_kw_per_raw: 0.05
+    standby_w: 8
+    circulation_w: 99
+    fan_fallback_w: 82
+    max_integration_gap_seconds: 120
+    state_file: ./hnet2mqtt_candidate_energy.json
+    persist_state: true
+    persist_interval_seconds: 60

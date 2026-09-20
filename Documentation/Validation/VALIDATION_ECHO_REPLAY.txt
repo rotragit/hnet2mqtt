@@ -1,0 +1,9 @@
+=== H-NET v0.4.8 TX echo replay ===
+window_seconds=15.0
+tx_intents=149
+raw_frames=691
+matched_echoes=149
+slow_echoes=2
+max_echo_latency_ms=5816.5
+unmatched_remote_frames=0
+parse_errors=0

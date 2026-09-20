@@ -1,0 +1,7 @@
+hnet2mqtt v0.5.4 discovery manifest validation
+manifest_version=0.5.4
+allowed_discovery=118
+nonempty_discovery_emitted_under_test_config=92
+emitted_missing_from_manifest=0
+new_v054_entries_present=9/9
+PASS

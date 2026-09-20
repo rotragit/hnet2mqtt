@@ -1,0 +1,17 @@
+=== H-NET v0.5.4 offline capture replay ===
+captures/hnet_capture_2026-09-12.ndjson: raw=13961 valid=13934 invalid=27 61=827 63=25 90=0 93=67 94=67 60=0 65=0 errors=0
+captures/hnet_capture_2026-09-13.ndjson: raw=57907 valid=57817 invalid=90 61=3490 63=27 90=0 93=288 94=288 60=0 65=0 errors=0
+captures/hnet_capture_2026-09-14.ndjson: raw=58156 valid=58054 invalid=102 61=3637 63=40 90=0 93=289 94=288 60=0 65=0 errors=0
+captures/hnet_capture_2026-09-15.ndjson: raw=57975 valid=57853 invalid=122 61=3627 63=22 90=0 93=287 94=287 60=0 65=0 errors=0
+captures/hnet_capture_2026-09-16.ndjson: raw=58277 valid=58169 invalid=108 61=3671 63=23 90=0 93=288 94=288 60=0 65=0 errors=0
+captures/hnet_capture_2026-09-17.ndjson: raw=45616 valid=45497 invalid=119 61=2821 63=15 90=2 93=229 94=229 60=0 65=0 errors=0
+captures/hnet_capture_2026-09-18.ndjson: raw=43355 valid=43272 invalid=83 61=2691 63=48 90=6 93=220 94=220 60=0 65=0 errors=0
+--- totals ---
+{'raw_rx': 335247, 'valid': 334596, 'op61': 20764, 'aux': 69145, 'odu': 12598, 'op93': 1668, 'op94': 1667, 'op63': 200, 'idu': 266, 'frame_invalid': 650, 'parse_invalid': 1, 'op90': 8}
+OP60 unique=0 counts=[]
+OP65 unique=0 counts=[]
+installation: {"cycle1": true, "cycle2": null, "dhw": true, "pool": false}
+controller_configuration: {}
+controller_limits: {}
+feature_state: {"auto_heat_enabled": false, "night_mode_enabled": false, "quiet_mode_enabled": false}
+controller_datetime: 2026-09-18T17:32

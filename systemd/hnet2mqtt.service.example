@@ -1,0 +1,14 @@
+[Unit]
+Description=Hisense H-NET to MQTT decoder
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/hnet2mqtt
+ExecStart=%h/hnet2mqtt/.venv/bin/python %h/hnet2mqtt/hnet2mqtt.py -c %h/hnet2mqtt/config.yml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

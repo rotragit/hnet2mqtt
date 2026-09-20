@@ -1,0 +1,30 @@
+# Runtime configuration / secrets
+config.yml
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Runtime state
+hnet2mqtt_energy.json
+hnet2mqtt_candidate_energy.json
+hnet2mqtt_controller_profile.json
+*.tmp
+
+# Captures and logs
+captures/
+*.log
+*.log.gz
+
+# Build artifacts
+dist/
+*.tar.gz
+*.sha256
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*~

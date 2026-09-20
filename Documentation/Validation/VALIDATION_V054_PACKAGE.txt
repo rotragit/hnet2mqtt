@@ -1,0 +1,16 @@
+hnet2mqtt v0.5.4 package validation
+Date: 2026-09-18
+
+VERSION = "0.5.4"
+Python compile: PASS
+Shell syntax (all *.sh): PASS
+Offline self-test: PASS
+Capture replay decode errors: 0
+Controller datetime decode: OP93 1668/1668 valid; OP94 1667/1667 valid; 1665/1665 <=2s pairs timestamp-match
+TX echo/origin replay: PASS (1 malformed historical raw_rx capture record reported as anomaly)
+Discovery manifest: PASS (118 allowed, 0 emitted entities missing, 9/9 v0.5.4 additions present)
+AUX replay: 99.73% complete historical sequences; 111 historical capture anomalies reported
+
+Temporary DHW-Boost candidate removed: PASS
+Experimental local patch artifacts absent from v0.5.4 tree: PASS
+Installer/rollback/manifest present: PASS

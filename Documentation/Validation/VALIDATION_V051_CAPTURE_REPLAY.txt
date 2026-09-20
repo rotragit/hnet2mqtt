@@ -1,0 +1,9 @@
+=== H-NET v0.5.1 offline capture replay ===
+/mnt/data/hnet_cycle1_hydraulic_test_171647.txt: raw=354 valid=354 invalid=0 61=19 63=5 60=0 65=0 errors=0
+--- totals ---
+{'raw_rx': 354, 'valid': 354, 'aux': 60, 'op61': 19, 'op63': 5, 'odu': 12}
+OP60 unique=0 counts=[]
+OP65 unique=0 counts=[]
+installation: {"cycle1": null, "cycle2": null, "dhw": null, "pool": false}
+controller_configuration: {}
+controller_limits: {}

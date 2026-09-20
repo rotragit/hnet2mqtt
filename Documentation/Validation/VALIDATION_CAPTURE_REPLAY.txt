@@ -1,0 +1,44 @@
+=== H-NET v0.4.8 offline capture replay ===
+raw_rx=251734
+valid=251556
+parse_invalid=117
+frame_invalid=61
+decoder_errors=0
+system_op61=20726
+system_op63=8594
+system_op60=2
+system_op65=2197
+aux_status=18123
+idu_telemetry=21898
+odu_telemetry=18233
+odu_controller=275
+installation={"cycle1": true, "cycle2": false, "dhw": true, "pool": false}
+
+=== H-NET v0.4.8 AUX sequence replay ===
+polls=18387
+controller_acks=18168
+statuses=17919
+remote_acks=17869
+complete_sequences=17860
+completion_rate=97.13%
+poll_to_status_ms_median=83.786
+status_to_remote_ack_ms_median=3.538
+poll_interval_s_median=12.006
+dhw_temperature_c_min=35
+dhw_temperature_c_max=56
+dhw_temperature_samples=17919
+capture_anomalies=527
+
+The historical corpus contains known lost/corrupt serial records. The AUX
+validator therefore passes when at least 95% of polls form a complete sequence
+and the median response is at most 250 ms; this corpus passes both thresholds.
+
+=== H-NET v0.4.8 active-DHW capture replay ===
+raw_rx=620
+valid=615
+frame_invalid=5
+decoder_errors=0
+system_op61=64
+system_op63=17
+aux_status=50
+odu_telemetry=39
