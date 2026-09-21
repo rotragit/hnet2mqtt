@@ -10,6 +10,7 @@ __pycache__/
 # Runtime state
 hnet2mqtt_energy.json
 hnet2mqtt_candidate_energy.json
+hnet2mqtt_native_output.json
 hnet2mqtt_controller_profile.json
 *.tmp
 

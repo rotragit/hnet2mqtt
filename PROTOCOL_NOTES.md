@@ -1,4 +1,10 @@
-# Protocol notes - v0.5.5
+# Protocol notes - v0.5.6
+
+## Native OP64 Energy Data Output (2026-09-21)
+
+Controlled DHW testing resolves System Controller OP64 as the native `Energy Data -> Output` bucket stream on the reference installation. Frames are 34 bytes, carry the same packed controller-local date/time at `frame[8:12]`, and use `frame[16]` as a one-byte energy bucket with scale `0.1 kWh/raw`. Records recur at about 30-minute cadence and can be retransmitted identically.
+
+The 2026-09-21 controller-day buckets before the test sum to 14.4 kWh. The isolated DHW run adds raw 27 and 33 (2.7 + 3.3 kWh), giving 20.4 kWh exactly matching the wired-controller Output(Day). v0.5.6 persists/deduplicates OP64 buckets and uses their daily total as the preferred native thermal-energy numerator for COP.
 
 ## Sparse IDU/ODU events and candidate energy model (2026-09-19)
 

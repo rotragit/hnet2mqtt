@@ -27,7 +27,7 @@ import paho.mqtt.client as mqtt
 from hnet2mqtt import load_yaml
 
 HERE = Path(__file__).resolve().parent
-MANIFEST = HERE / "mqtt_discovery_manifest_v0.5.5.json"
+MANIFEST = HERE / "mqtt_discovery_manifest_v0.5.6.json"
 
 REMOVED_RETAINED_SUFFIXES = {
     # v0.5.0 OP94/ODU candidates withdrawn in v0.5.1.
@@ -203,6 +203,29 @@ V055_ONLY_RETAINED_SUFFIXES = {
 }
 
 
+# v0.5.6 adds native OP64 Output-energy buckets and native-thermal COP views.
+V056_ONLY_DISCOVERY = {
+    ("sensor", "energy_thermal_output_interval_raw"),
+    ("sensor", "energy_thermal_output_interval_kwh"),
+    ("sensor", "energy_thermal_output_today_kwh"),
+    ("sensor", "energy_thermal_output_bucket_datetime"),
+    ("sensor", "energy_cop_native_op94_candidate"),
+    ("sensor", "energy_cop_native_corrected_candidate"),
+}
+V056_ONLY_RETAINED_SUFFIXES = {
+    "diagnostic/op64_timestamp_raw",
+    "diagnostic/op64_controller_datetime",
+    "diagnostic/op64_payload_hex",
+    "energy/thermal_output_interval_raw",
+    "energy/thermal_output_interval_kwh",
+    "energy/thermal_output_bucket_datetime",
+    "energy/thermal_output_today_kwh",
+    "energy/thermal_output_native_json",
+    "energy/cop_native_op94_candidate",
+    "energy/cop_native_corrected_candidate",
+}
+
+
 
 def make_client(client_id: str) -> mqtt.Client:
     try:
@@ -254,6 +277,7 @@ def main() -> int:
     mode.add_argument("--rollback-to-v052", action="store_true")
     mode.add_argument("--rollback-to-v053", action="store_true")
     mode.add_argument("--rollback-to-v054", action="store_true")
+    mode.add_argument("--rollback-to-v055", action="store_true")
     ap.add_argument("--scan-seconds", type=float, default=3.0)
     ap.add_argument("--backup-dir")
     args = ap.parse_args()
@@ -269,7 +293,7 @@ def main() -> int:
     dp = str(hcfg.get("discovery_prefix", "homeassistant")).rstrip("/")
     node = str(hcfg.get("node_id", "hisense_hnet"))
     thermal_enabled = bool(cfg.get("energy", {}).get("thermal_metering_enabled", False))
-    rolling_back = bool(args.rollback_to_v051 or args.rollback_to_v052 or args.rollback_to_v053 or args.rollback_to_v054)
+    rolling_back = bool(args.rollback_to_v051 or args.rollback_to_v052 or args.rollback_to_v053 or args.rollback_to_v054 or args.rollback_to_v055)
 
     allowed, allowed_state_suffixes = load_allowed()
     retained: Dict[str, bytes] = {}
@@ -325,16 +349,18 @@ def main() -> int:
             reason = None
             if legacy_hitherma:
                 reason = "legacy HI-THERMA discovery"
-            elif args.rollback_to_v054 and owned_current and key in V055_ONLY_DISCOVERY:
+            elif args.rollback_to_v055 and owned_current and key in V056_ONLY_DISCOVERY:
+                reason = "v0.5.6-only discovery during rollback"
+            elif args.rollback_to_v054 and owned_current and key in (V055_ONLY_DISCOVERY | V056_ONLY_DISCOVERY):
                 reason = "v0.5.5-only discovery during rollback"
-            elif args.rollback_to_v053 and owned_current and key in (V054_ONLY_DISCOVERY | V055_ONLY_DISCOVERY):
+            elif args.rollback_to_v053 and owned_current and key in (V054_ONLY_DISCOVERY | V055_ONLY_DISCOVERY | V056_ONLY_DISCOVERY):
                 reason = "post-v0.5.3 discovery during rollback"
-            elif args.rollback_to_v052 and owned_current and key in (V053_ONLY_DISCOVERY | V054_ONLY_DISCOVERY | V055_ONLY_DISCOVERY):
+            elif args.rollback_to_v052 and owned_current and key in (V053_ONLY_DISCOVERY | V054_ONLY_DISCOVERY | V055_ONLY_DISCOVERY | V056_ONLY_DISCOVERY):
                 reason = "post-v0.5.2 discovery during rollback"
-            elif args.rollback_to_v051 and owned_current and key in (V052_ONLY_DISCOVERY | V053_ONLY_DISCOVERY | V054_ONLY_DISCOVERY | V055_ONLY_DISCOVERY):
+            elif args.rollback_to_v051 and owned_current and key in (V052_ONLY_DISCOVERY | V053_ONLY_DISCOVERY | V054_ONLY_DISCOVERY | V055_ONLY_DISCOVERY | V056_ONLY_DISCOVERY):
                 reason = "post-v0.5.1 discovery during rollback"
             elif not rolling_back and owned_current and key and key not in allowed:
-                reason = "not present in v0.5.5 discovery manifest"
+                reason = "not present in v0.5.6 discovery manifest"
             elif not rolling_back and owned_current and not thermal_enabled and key in THERMAL_DISCOVERY:
                 reason = "thermal metering disabled"
             if reason:
@@ -351,13 +377,15 @@ def main() -> int:
             raw_param = re.fullmatch(r"state/param_(\d+)_raw", suffix)
             is_v053_raw_param = bool(raw_param and int(raw_param.group(1)) >= 23)
             is_v055_event_param = bool(re.fullmatch(r"telemetry/(idu|odu)/event_param_[0-9A-F]{2}_raw", suffix))
-            if args.rollback_to_v054 and (suffix in V055_ONLY_RETAINED_SUFFIXES or is_v055_event_param):
+            if args.rollback_to_v055 and suffix in V056_ONLY_RETAINED_SUFFIXES:
+                reason = "v0.5.6-only retained state during rollback"
+            elif args.rollback_to_v054 and (suffix in (V055_ONLY_RETAINED_SUFFIXES | V056_ONLY_RETAINED_SUFFIXES) or is_v055_event_param):
                 reason = "v0.5.5-only retained state during rollback"
-            elif args.rollback_to_v053 and (suffix in (V054_ONLY_RETAINED_SUFFIXES | V055_ONLY_RETAINED_SUFFIXES) or is_v055_event_param):
+            elif args.rollback_to_v053 and (suffix in (V054_ONLY_RETAINED_SUFFIXES | V055_ONLY_RETAINED_SUFFIXES | V056_ONLY_RETAINED_SUFFIXES) or is_v055_event_param):
                 reason = "post-v0.5.3 retained state during rollback"
-            elif args.rollback_to_v052 and (suffix in (V053_ONLY_RETAINED_SUFFIXES | V054_ONLY_RETAINED_SUFFIXES | V055_ONLY_RETAINED_SUFFIXES) or is_v053_raw_param or is_v055_event_param):
+            elif args.rollback_to_v052 and (suffix in (V053_ONLY_RETAINED_SUFFIXES | V054_ONLY_RETAINED_SUFFIXES | V055_ONLY_RETAINED_SUFFIXES | V056_ONLY_RETAINED_SUFFIXES) or is_v053_raw_param or is_v055_event_param):
                 reason = "post-v0.5.2 retained state during rollback"
-            elif args.rollback_to_v051 and (suffix in (V052_ONLY_RETAINED_SUFFIXES | V053_ONLY_RETAINED_SUFFIXES | V054_ONLY_RETAINED_SUFFIXES | V055_ONLY_RETAINED_SUFFIXES) or is_v053_raw_param or is_v055_event_param):
+            elif args.rollback_to_v051 and (suffix in (V052_ONLY_RETAINED_SUFFIXES | V053_ONLY_RETAINED_SUFFIXES | V054_ONLY_RETAINED_SUFFIXES | V055_ONLY_RETAINED_SUFFIXES | V056_ONLY_RETAINED_SUFFIXES) or is_v053_raw_param or is_v055_event_param):
                 reason = "post-v0.5.1 retained state during rollback"
             elif not rolling_back and suffix in REMOVED_RETAINED_SUFFIXES:
                 reason = "withdrawn retained state"

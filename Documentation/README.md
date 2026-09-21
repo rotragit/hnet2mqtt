@@ -11,7 +11,7 @@ The project reverse-engineers the Hisense Hi-Therma H-NET/P1P2 traffic used by t
 - [PROTOCOL_CURRENT_STATE.md](PROTOCOL_CURRENT_STATE.md) — current protocol model, roles, opcodes, parameters and confidence level.
 - [CONTROL_AND_TRANSPORT.md](CONTROL_AND_TRANSPORT.md) — virtual Hi-Mit, ACK timing, self-origin handling and safe write transactions.
 - [TELEMETRY_AND_EVENTS.md](TELEMETRY_AND_EVENTS.md) — System, IDU, ODU and AUX telemetry, sparse event streams and freshness rules.
-- [ENERGY_AND_COP.md](ENERGY_AND_COP.md) — OP93/OP94, native thermal candidate `0x0A`, residual electrical model and COP calculation.
+- [ENERGY_AND_COP.md](ENERGY_AND_COP.md) — OP93/OP94, native OP64 Output energy, live thermal candidate `0x0A`, residual electrical model and COP calculation.
 - [MONOBLOC_PROFILES.md](MONOBLOC_PROFILES.md) — model-specific engineering profiles; currently the AHZ-044HCDS1 reference profile.
 - [REVERSE_ENGINEERING_METHOD.md](REVERSE_ENGINEERING_METHOD.md) — evidence levels, capture method, controlled tests and rules for promoting a mapping.
 - [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) — unresolved fields/tests and the next useful experiments.

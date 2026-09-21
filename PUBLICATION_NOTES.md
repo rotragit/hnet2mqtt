@@ -1,4 +1,4 @@
-# Publication notes for v0.5.5
+# Publication notes for v0.5.6
 
 This tree is the GitHub-ready external decoder baseline.
 

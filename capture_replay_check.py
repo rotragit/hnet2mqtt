@@ -2,7 +2,7 @@
 """Offline structural replay of hnet2mqtt NDJSON captures.
 
 No MQTT connection and no H-NET writes are performed. The tool validates raw frames
-and exercises the v0.5.5 decoders, especially OP60/OP65, against capture corpora.
+and exercises the v0.5.6 decoders, especially OP60/OP65, against capture corpora.
 """
 from __future__ import annotations
 import argparse
@@ -135,7 +135,7 @@ def main() -> int:
         totals.update(c)
         per_file.append((path, c))
 
-    print("=== H-NET v0.5.5 offline capture replay ===")
+    print("=== H-NET v0.5.6 offline capture replay ===")
     for path, c in per_file:
         print(f"{path}: raw={c['raw_rx']} valid={c['valid']} invalid={c['frame_invalid']+c['parse_invalid']} "
               f"61={c['op61']} 63={c['op63']} 90={c['op90']} 93={c['op93']} 94={c['op94']} "

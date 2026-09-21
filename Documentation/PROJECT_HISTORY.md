@@ -1,6 +1,6 @@
 # Project history and discovery log
 
-This document reconstructs the technical evolution of HNET / `hnet2mqtt` from the first documented decoder/control releases through v0.5.5. It records not only what was discovered, but also the mistakes that were corrected and the design decisions that followed from them.
+This document reconstructs the technical evolution of HNET / `hnet2mqtt` from the first documented decoder/control releases through v0.5.6. It records not only what was discovered, but also the mistakes that were corrected and the design decisions that followed from them.
 
 ## 1. Project objective and initial constraints
 
@@ -323,7 +323,27 @@ On the electrical side the complete-day OP94 sum is **6.439 kWh**; applying the 
 
 Detailed evidence is recorded in `Validation/VALIDATION_V055_FULL_DAY_20260919.md`.
 
-## 18. Current philosophy
+## 18. v0.5.6 — native OP64 Output energy
+
+A controlled DHW run on 2026-09-21 resolved the panel `Energy Data -> Output` path. System Controller OP64 frames recur at about 30-minute cadence and contain the packed controller-local date/time plus a one-byte bucket at `frame[16]`.
+
+The decisive observation was:
+
+```text
+pre-test OP64 daily sum       14.4 kWh
+controlled DHW bucket 1       2.7 kWh   (raw 27)
+controlled DHW bucket 2       3.3 kWh   (raw 33)
+post-test OP64 daily sum      20.4 kWh
+wired controller Output(Day) 20.4 kWh
+```
+
+The panel briefly showed 17.1 kWh at shutdown and then 20.4 kWh a few minutes later. OP64 explains this exactly: the second 3.3 kWh bucket had not yet closed when the first screenshot was taken.
+
+The decoder therefore promotes `OP64 frame[16] * 0.1 kWh` to the preferred native thermal-energy source on the reference installation, with retransmission-safe persistent daily aggregation. IDU event `0x0A` remains a thermal-power candidate rather than the authoritative daily-energy path.
+
+Detailed evidence is in `Validation/VALIDATION_V056_OP64_20260920_21.txt` and `Validation/VALIDATION_V056_DHW_20260921.md`.
+
+## 19. Current philosophy
 
 The project now has four separate layers of truth:
 

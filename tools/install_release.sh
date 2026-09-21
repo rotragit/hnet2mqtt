@@ -56,7 +56,7 @@ mkdir -p "$BACKUP" "$TARGET"
 
 cp -a "$UNIT" "$BACKUP/hnet2mqtt.service.previous"
 cp -a "$CURRENT/config.yml" "$BACKUP/config.yml.previous"
-for f in hnet2mqtt_energy.json hnet2mqtt_candidate_energy.json hnet2mqtt_controller_profile.json; do
+for f in hnet2mqtt_energy.json hnet2mqtt_candidate_energy.json hnet2mqtt_native_output.json hnet2mqtt_controller_profile.json; do
   [ ! -f "$CURRENT/$f" ] || cp -a "$CURRENT/$f" "$BACKUP/$f.previous"
 done
 
@@ -83,7 +83,7 @@ PY
 $SUDO systemctl stop "$SERVICE"
 
 # Take a consistent cut of mutable state after stop.
-for f in hnet2mqtt_energy.json hnet2mqtt_candidate_energy.json hnet2mqtt_controller_profile.json; do
+for f in hnet2mqtt_energy.json hnet2mqtt_candidate_energy.json hnet2mqtt_native_output.json hnet2mqtt_controller_profile.json; do
   [ ! -f "$CURRENT/$f" ] || cp -a "$CURRENT/$f" "$TARGET/$f"
 done
 

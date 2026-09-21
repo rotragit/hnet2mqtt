@@ -1,6 +1,6 @@
 # Open questions and next experiments
 
-This file is the active reverse-engineering backlog for v0.5.5+.
+This file is the active reverse-engineering backlog for v0.5.6+.
 
 ## 1. Outdoor fan step and actual RPM — highest priority
 
@@ -39,19 +39,17 @@ Needed:
 
 Until solved, use `water_flow_raw > 0` for circulation state and treat physical conversion as candidate.
 
-## 3. Multi-day validation of IDU `0x0A`
+## 3. Cross-model validation of OP64 and live-power scale of IDU `0x0A`
 
-The 2026-09-19 full-day raw capture integrates to **23.405 kWh** using `raw * 0.05 kW`. The earlier partial value through ~19:39 was 17.148 kWh, so the integration logic itself is consistent. However, the wired panel's date-labelled history has changed across observations and has displayed future-dated non-zero values; it is therefore not yet a reliable calendar reference.
+The 2026-09-21 controlled test resolves the daily thermal-energy path on the reference installation: OP64 `frame[16] * 0.1 kWh` reconstructs the wired-controller Output(Day) exactly, including the pre-test 14.4 kWh and the controlled +6.0 kWh DHW increment.
 
-A new hypothesis is that delivered heat continues during the 2–3 minute pump post-run after `0x0A` has already returned to zero. Across 2026-09-19 these tails total about 14.4 minutes. Using the still-candidate `flow_raw * 0.1 m3/h` conversion gives ~1.383 kWh of post-run hydraulic energy.
+Remaining work:
 
-Needed:
+- validate OP64 scale/layout on additional Hisense models and split systems before calling it universal;
+- determine the precise physical definition and scaling of live IDU event `0x0A`;
+- compare `0x0A` against OP64 bucket energy over several isolated cycles and defrost events.
 
-- a clean clock-stable midnight-to-midnight panel day with no date/time correction or power-cycle;
-- compare both **incremental** and daily panel Output against the raw capture;
-- quantify post-run thermal delivery with synchronized flow/Tin/Tout;
-- several complete days and different operating regimes;
-- observe behavior during defrost and mixed services.
+`0x0A` is no longer required to obtain authoritative daily thermal Output on the reference unit.
 
 ## 4. Multi-day validation of corrected electrical energy
 

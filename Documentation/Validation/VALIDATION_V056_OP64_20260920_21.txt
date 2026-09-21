@@ -1,0 +1,6 @@
+=== hnet2mqtt v0.5.6 OP64 replay ===
+unique_buckets=77 duplicates=39 malformed_datetime=0
+2026-09-20: buckets=35 raw_sum=161 output_kwh=16.1
+  nonzero=07:39=3, 08:09=20, 14:39=10, 15:09=38, 15:39=20, 16:38=12, 17:08=40, 17:38=18
+2026-09-21: buckets=42 raw_sum=204 output_kwh=20.4
+  nonzero=02:08=1, 02:38=32, 03:08=34, 06:37=8, 07:07=37, 07:37=32, 19:36=27, 20:07=33

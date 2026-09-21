@@ -6,5 +6,5 @@ were part of the private development bundle at the time. Those firmware artifact
 are intentionally **not distributed in this repository**; firmware maintenance is
 handled separately by the P1P2MQTT side of the project.
 
-From the public v0.5.5 baseline onward, use the Git workflow in the repository
+From the public v0.5.5 baseline onward, including v0.5.6, use the Git workflow in the repository
 root `DEVELOPMENT.md` rather than the old version-specific installer/patch files.

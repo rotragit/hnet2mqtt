@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.6
+
+- Decode System Controller OP64 native Energy Data Output buckets with controller-local timestamp and confirmed `0.1 kWh/raw` scale.
+- Persist OP64 bucket identities/daily totals and deduplicate retransmissions across runtime/restarts.
+- Add native thermal Output MQTT/HA entities and OP64-based COP candidate views.
+- Keep IDU event `0x0A` as a live thermal-power candidate rather than the authoritative daily thermal-energy source.
+- Add OP64 replay tooling, validation evidence, discovery manifest updates and rollback-to-v0.5.5 cleanup support.
+
+
 ## 0.5.5
 
 - Add a consolidated `Documentation/` tree covering project history, current protocol mappings, control/transport safety, telemetry/events, energy/COP, monobloc profiles, reverse-engineering method, open questions, release traceability and validation artifacts. Documentation updates are now part of the release checklist.

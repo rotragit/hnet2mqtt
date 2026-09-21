@@ -1,4 +1,4 @@
-# Current protocol state — v0.5.5
+# Current protocol state — v0.5.6
 
 This is the compact current-state reference. Historical corrections and rationale are in `PROJECT_HISTORY.md`.
 
@@ -193,7 +193,28 @@ minute = b3 & 0x3F
 
 No timezone is attached.
 
-## 10. Explicitly withdrawn interpretations
+
+## 10. OP64 native Energy Data Output
+
+System Controller frames with operation `0x64` are emitted at approximately 30-minute cadence on the reference installation:
+
+```text
+49 00 22 01 01 01 00 64 <4-byte controller datetime> ... <frame[16]> ... CRC
+```
+
+Confirmed by the controlled 2026-09-21 DHW run:
+
+```text
+output_bucket_kwh = frame[16] * 0.1
+```
+
+The four timestamp bytes at `frame[8:12]` use the same packed controller-local clock as OP93/OP94. Retransmissions can repeat the same OP64 frame and must be deduplicated before daily summation.
+
+On 2026-09-21, the OP64 buckets before the controlled DHW run sum to **14.4 kWh**. The run then produced buckets `27` and `33`, i.e. **2.7 + 3.3 = 6.0 kWh**, giving **20.4 kWh**, exactly matching the wired-controller `Energy Data -> Output(Day)` display.
+
+Status: **CONFIRMED on the reference installation**, including the 0.1 kWh/raw scale and daily aggregation semantics. Cross-model validation remains desirable before claiming universality.
+
+## 11. Explicitly withdrawn interpretations
 
 These must not reappear without new evidence:
 

@@ -12,7 +12,8 @@ The reference installation has shown:
 - IDU sparse parameter/value events — much fresher event-driven temperatures/output;
 - ODU F2 — compressor/refrigerant telemetry;
 - ODU sparse parameter events — higher-cadence selected changes;
-- OP93/OP94 — approximately five-minute energy-estimation exchange.
+- OP93/OP94 — approximately five-minute electrical-energy-estimation exchange;
+- OP64 — approximately 30-minute native thermal Output-energy buckets.
 
 Every value should therefore be interpreted together with its source and freshness.
 
@@ -105,7 +106,14 @@ Observed reference behavior matches this: value `5` during circulation and `100`
 
 The field definitely follows water circulation and reaches zero when circulation stops, but direct L/min is disproved. It is therefore safe to use `flow_raw > 0` as a circulation-state discriminator; the precise engineering conversion remains candidate.
 
-## 6. Freshness rules
+
+## 6. Native OP64 Output buckets
+
+System Controller OP64 is a slower energy-statistics stream, separate from live IDU/ODU telemetry. On the reference installation it recurs at about 30-minute cadence, carries the packed controller-local date/time at `frame[8:12]`, and uses `frame[16]` as a thermal Output bucket in `0.1 kWh/raw`.
+
+Identical retransmissions occur and must not be counted twice. v0.5.6 therefore persists controller-timestamped bucket identity and aggregates by the controller's encoded date.
+
+## 7. Freshness rules
 
 Freshness is part of the semantic contract. In particular:
 
@@ -115,6 +123,6 @@ Freshness is part of the semantic contract. In particular:
 - stale IDU temperatures must not drive heating/cooling inference or delta-T energy integration;
 - OP94 has its own freshness because receiving OP94 must not make unrelated F2 telemetry appear fresh.
 
-## 7. Event-driven state after restart
+## 8. Event-driven state after restart
 
 Some features are only observed when an event occurs. Quiet/Night OP90 is the clearest example: after restart their state remains unknown until a new OP90 frame is seen. The decoder intentionally does not treat an old retained value as current.

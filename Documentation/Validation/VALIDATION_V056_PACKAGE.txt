@@ -1,0 +1,18 @@
+hnet2mqtt v0.5.6 package validation
+Date: 2026-09-21
+
+VERSION = "0.5.6"
+Python compile: PASS
+Shell syntax (all *.sh): PASS
+Offline self-test: PASS
+OP64 replay: PASS
+  unique buckets: 77
+  duplicate retransmissions: 39
+  malformed controller datetimes: 0
+  2026-09-20 partial raw sum: 161 -> 16.1 kWh
+  2026-09-21 raw sum: 204 -> 20.4 kWh
+Discovery manifest: PASS
+  allowed discovery: 141
+  emitted missing from manifest: 0
+  v0.5.6 additions present: 6/6
+Control/firmware path: unchanged by v0.5.6

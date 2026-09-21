@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-v0.5.5 deliberately implements residual-energy profiles for **monobloc** Hi-Therma systems only. Split systems have different physical load boundaries (separate indoor/outdoor electronics, circulator placement, etc.) and require their own measurements before the same estimator can be used safely.
+v0.5.6 deliberately implements residual-energy profiles for **monobloc** Hi-Therma systems only. Split systems have different physical load boundaries (separate indoor/outdoor electronics, circulator placement, etc.) and require their own measurements before the same estimator can be used safely.
 
 The decoder architecture allows explicit parameters so model profiles are a convenience, not a hidden assumption.
 
@@ -24,7 +24,7 @@ Future bus-based model detection should be advisory unless a stable, unique iden
 
 ## 3. AHZ-044HCDS1 reference profile
 
-Current v0.5.5 profile:
+Current v0.5.6 profile:
 
 ```text
 model                    AHZ-044HCDS1
@@ -36,7 +36,7 @@ pump nominal max power   87 W
 standby whole-unit       8 W          empirical
 circulation whole-unit   99 W         empirical
 ODU-active residual      82 W         empirical/calibrated candidate (code key: fan_fallback_w)
-0x0A thermal scale       0.05 kW/raw  strong candidate
+0x0A thermal scale       0.05 kW/raw  live-power candidate
 ```
 
 The code stores these as engineering metadata/candidates, not protocol semantics.
@@ -47,7 +47,7 @@ The measured ~99 W circulation-only state is a whole-machine power state. It is 
 
 ### Why the 82 W term is not called fan power
 
-The outdoor fan is modulating, and no fan RPM/step field has been confirmed on the observed H-NET traffic. The current 82 W value was obtained from the residual whole-unit energy balance while the ODU was active. It may include fan, inverter electronics and other auxiliaries. The configuration key remains `fan_fallback_w` in v0.5.5 for compatibility, but documentation treats it as an **ODU-active residual**.
+The outdoor fan is modulating, and no fan RPM/step field has been confirmed on the observed H-NET traffic. The current 82 W value was obtained from the residual whole-unit energy balance while the ODU was active. It may include fan, inverter electronics and other auxiliaries. The configuration key remains `fan_fallback_w` for compatibility, but documentation treats it as an **ODU-active residual**.
 
 ## 4. Planned model table
 
@@ -62,7 +62,8 @@ number of fans, if applicable
 relevant heater configuration
 validated standby whole-unit power
 validated circulation-only whole-unit power
-0x0A scale check against native Output history
+OP64 Output-energy scale/layout check against wired-controller Energy Data
+0x0A live-power scale check against OP64 bucket energy
 OP94 check against independent input meter
 ```
 

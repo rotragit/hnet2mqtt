@@ -25,7 +25,7 @@ if [ ! -d .git ]; then
 fi
 
 # Avoid publishing accidental local/runtime data even if copied into the tree.
-for forbidden in config.yml hnet2mqtt_energy.json hnet2mqtt_candidate_energy.json hnet2mqtt_controller_profile.json; do
+for forbidden in config.yml hnet2mqtt_energy.json hnet2mqtt_candidate_energy.json hnet2mqtt_native_output.json hnet2mqtt_controller_profile.json; do
   if [ -e "$forbidden" ]; then
     echo "Refusing to publish while local runtime file exists in repo root: $forbidden" >&2
     exit 2

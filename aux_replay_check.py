@@ -108,7 +108,7 @@ def main() -> int:
             finally:
                 handle.close()
 
-    print("=== H-NET v0.5.5 AUX sequence replay ===")
+    print("=== H-NET v0.5.6 AUX sequence replay ===")
     print(f"polls={polls} controller_acks={controller_acks} statuses={statuses} remote_acks={remote_acks}")
     print(f"complete_sequences={complete}")
     if response_ms:

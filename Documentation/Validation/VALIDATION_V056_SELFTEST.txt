@@ -1,0 +1,31 @@
+hnet2mqtt v0.5.6 offline self-test: PASS
+  - internal daily NDJSON capture primitive: OK
+  - OP61 parameters 23..37 raw retention + OP63 extended raw IDs: OK
+  - Cycle 1/2 Water ECO + Auto Heat read-only decode: OK
+  - Favourite Quiet/Night OP90 decode: OK
+  - conservative unmapped-state write preservation guard: OK
+  - known DHW ON locked frame: OK
+  - known lock release frame: OK
+  - WRITE_LOCK1/2 decode: OK
+  - OP60 topology + OP65 controller limits: OK
+  - firmware-local ACK classification / no software double-ACK: OK
+  - AUX/IDU/ODU/F3 telemetry samples + Alessio ODU offsets: OK
+  - OP93/OP94 packed date/time + paired candidate Wh/W decode: OK
+  - OP64 native Output bucket decode + retransmission-safe daily total: OK
+  - virtual AUX poll + firmware ACK classification: OK
+  - AUX polling firmware-safety gate: OK
+  - completed transaction does not block AUX polling: OK
+  - observation-driven HA telemetry discovery: OK
+  - installation-aware service inference + Pool absence handling: OK
+  - corrected AUX flow raw/candidate semantics + WP1 PWM command: OK
+  - sparse IDU/ODU parameter-event decode + raw preservation: OK
+  - AHZ-044 candidate 0x0A/residual-energy/COP arithmetic: OK
+  - zero-flow/stale energy invalidation: OK
+  - volatile retained cleanup + telemetry freshness: OK
+  - fresh-status queued control flow: OK
+  - transactional lock -> command -> unlock: OK
+  - ACK is not state confirmation + timeout fail-safe preserves observed state: OK
+  - dry-run TX echo-suppression fix: OK
+  - TX echo suppression primitive: OK
+  - short TX echo + long self-origin suppression regressions: OK
+  - live firmware ACK conflict reset: OK

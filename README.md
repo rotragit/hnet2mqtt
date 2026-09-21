@@ -1,4 +1,4 @@
-# hnet2mqtt v0.5.5
+# hnet2mqtt v0.5.6
 
 External Hisense/Hitachi H-NET/HBS decoder and MQTT/Home Assistant bridge for
 P1P2MQTT H_SERIES installations.
@@ -14,9 +14,7 @@ or unknown; experimental energy coefficients are not Hisense specifications.
 Raw capture corpora are also kept outside the Git repository; validation results
 and small evidence extracts are retained under `Documentation/Validation/`.
 
-v0.5.5 builds on the validated v0.5.4 tree and adds the event-driven telemetry
-and energy findings from the 2026-09-18/19 captures and controlled Favourite /
-energy experiments.
+v0.5.6 builds on the tagged v0.5.5 Git baseline and adds native OP64 Energy Data Output decoding validated by the controlled 2026-09-21 DHW run.
 
 ## Repository boundary
 
@@ -28,6 +26,19 @@ monitoring does not require `hnet2mqtt` to write to H-NET.
 
 For development, release and patch workflow see `DEVELOPMENT.md`.
 
+
+
+## What is new in v0.5.6
+
+- Decodes System Controller `OP64` native Energy Data Output buckets.
+- Reuses the packed controller-local timestamp decoder already validated for OP93/OP94.
+- Publishes `frame[16]` as the native Output bucket with confirmed scale `0.1 kWh/raw`.
+- Persists controller-dated bucket identities and daily totals so duplicate/retransmitted OP64 frames and daemon restarts do not double-count energy.
+- Adds native thermal Output interval/day Home Assistant entities and native-thermal COP views using the existing OP94/residual electrical model.
+- Keeps IDU event `0x0A * 0.05 kW/raw` as a live thermal-power **candidate**; OP64 is now the preferred native daily thermal-energy source.
+- Adds an offline `op64_replay_check.py` tool and records the 2026-09-20/21 replay validation under `Documentation/Validation/`.
+
+Controlled 2026-09-21 validation is exact at the displayed 0.1 kWh resolution: the pre-test OP64 buckets sum to `14.4 kWh`; the controlled DHW run adds `2.7 + 3.3 = 6.0 kWh`; the resulting `20.4 kWh` equals the wired-controller `Output(Day)` value.
 
 ## What is new in v0.5.5
 

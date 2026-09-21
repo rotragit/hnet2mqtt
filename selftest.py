@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline self-test for hnet2mqtt v0.5.5. Does not connect to MQTT."""
+"""Offline self-test for hnet2mqtt v0.5.6. Does not connect to MQTT."""
 from types import SimpleNamespace
 from pathlib import Path
 import copy
@@ -52,6 +52,7 @@ def main():
     # the public example config itself intentionally keeps all services on auto.
     cfg.setdefault("installation", {}).setdefault("services", {})["pool"] = False
     cfg.setdefault("energy", {})["persist_state"] = False
+    cfg["energy"].setdefault("native_output", {})["persist_state"] = False
     # Engine tests do not create capture files. CaptureRecorder is tested separately below.
     cfg.setdefault("capture", {})["enabled"] = False
     cfg.setdefault("controller_profile_cache", {})["enabled"] = False
@@ -85,7 +86,7 @@ def main():
         check(capture_path.exists(), "capture file was not created")
         rows = [json.loads(line) for line in capture_path.read_text(encoding="utf-8").splitlines() if line.strip()]
         check([r["kind"] for r in rows] == ["raw_rx", "mqtt_publish"], "capture event kinds")
-        check(all(r.get("app_version") == "0.5.5" for r in rows), "capture app version")
+        check(all(r.get("app_version") == "0.5.6" for r in rows), "capture app version")
 
     e = ProtocolEngine(cfg, cli)
     check(e.service_presence("pool") is False, "current installation must configure Pool absent")
@@ -439,6 +440,31 @@ def main():
     miss_engine._expire_op93_pending(2002.1)
     check(miss_engine.op94_missing_response_count == 1, "missing OP94 response not counted")
 
+    # v0.5.6 native OP64 Output-energy buckets. The two controlled DHW buckets
+    # 27 and 33 raw must decode as 2.7 + 3.3 = 6.0 kWh, while retransmission of
+    # an identical bucket must not increment the daily total.
+    op64_zero = parse_raw_payload("49002201010100649AA9330700000000000000000000000000000000000000000040")
+    op64_27 = parse_raw_payload("49002201010100649AA93324000000001B0000000000000000000000000000000078")
+    op64_33 = parse_raw_payload("49002201010100649AA9340700000000210000000000000000000000000000000066")
+    for sample in (op64_zero, op64_27, op64_33):
+        check(sample and valid_hseries_frame(sample) and e._is_system_output_energy_op64(sample), "OP64 native Output sample invalid")
+    op64_publishes = []
+    saved_publish = e.publish
+    e.publish = lambda topic, payload, retain=None, force=False: op64_publishes.append((topic, str(payload)))  # type: ignore[method-assign]
+    e._decode_system_output_energy_op64(op64_zero)
+    e._decode_system_output_energy_op64(op64_27)
+    e._decode_system_output_energy_op64(op64_27)  # retransmission / duplicate
+    e._decode_system_output_energy_op64(op64_33)
+    e.publish = saved_publish  # type: ignore[method-assign]
+    native_day = e.native_output_state["days"]["2026-09-21"]
+    check(abs(float(native_day["total_kwh"]) - 6.0) < 1e-9, "OP64 native daily Output total")
+    check(len(native_day["buckets"]) == 3, "OP64 retransmission was double-counted")
+    last_by_topic = {topic: payload for topic, payload in op64_publishes}
+    check(last_by_topic[f"{e.prefix}/energy/thermal_output_interval_raw"] == "33", "OP64 raw publication")
+    check(last_by_topic[f"{e.prefix}/energy/thermal_output_interval_kwh"] == "3.3", "OP64 kWh publication")
+    check(last_by_topic[f"{e.prefix}/energy/thermal_output_bucket_datetime"] == "2026-09-21T20:07", "OP64 timestamp decode")
+    check(last_by_topic[f"{e.prefix}/energy/thermal_output_today_kwh"] == "6.0", "OP64 daily Output publication")
+
     # v0.5.5 sparse IDU parameter/value stream: promote live temperatures and
     # preserve every raw parameter. 0x0A is the native thermal-output candidate.
     idu_event = parse_raw_payload("1900120101010006350738083809330A647B")
@@ -480,10 +506,18 @@ def main():
     check(abs(cb["circulation_kwh"] - (0.099 / 60.0)) < 1e-6, "circulation residual integration")
     check(abs(cb["fan_kwh"] - (0.082 / 60.0)) < 1e-6, "fan residual integration")
     ce._add_op94_candidate_energy(100.0)
+    ce.native_output_active_day = ce._local_day()
+    ce.native_output_state["days"][ce.native_output_active_day] = {"total_kwh": 0.4, "buckets": {}}
     ce._publish_candidate_energy(force=True)
     corrected = float(ce.telemetry["energy"]["electrical_energy_corrected_today_candidate_kwh"])
     check(corrected > 0.102, "corrected electrical candidate did not include residuals")
     check(float(ce.telemetry["energy"]["cop_corrected_candidate"]) > 0, "corrected COP candidate missing")
+    ce.client = _DiscoveryClient()
+    ce.publish_discovery()
+    for object_id in ("energy_cop_native_op94_candidate", "energy_cop_native_corrected_candidate"):
+        cfg_msgs = [payload for topic, payload, _q, _r in ce.client.messages
+                    if topic == f"homeassistant/sensor/hisense_hnet/{object_id}/config"]
+        check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.6 native COP discovery missing {object_id}")
 
     # ODU-controller (documented 243/current 0xF3) C0 sample is captured raw.
     f3 = parse_raw_payload("F30130010000FFC0060100040020300000000000005916248E04003C285500093803CF00000000340011001600000072")
@@ -681,6 +715,12 @@ def main():
                     if t == f"homeassistant/binary_sensor/hisense_hnet/{object_id}/config"]
         check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.5 discovery missing {object_id}")
 
+    for object_id in ("energy_thermal_output_interval_raw", "energy_thermal_output_interval_kwh",
+                      "energy_thermal_output_today_kwh", "energy_thermal_output_bucket_datetime"):
+        cfg_msgs = [p for t, p, _q, _r in cleanup_engine.client.messages
+                    if t == f"homeassistant/sensor/hisense_hnet/{object_id}/config"]
+        check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.6 native Output discovery missing {object_id}")
+
     # Reset to baseline before transaction tests.
     e.state.apply_status(status)
     e.virtual_remote_active = True
@@ -812,7 +852,7 @@ def main():
     check(e._refresh_firmware_auto_ack_conflict(physical_now + timeout + 0.1) is False, "expired conflict not cleared")
     check(not e.firmware_auto_ack_conflict_reported, "conflict log guard remained latched")
 
-    print("hnet2mqtt v0.5.5 offline self-test: PASS")
+    print("hnet2mqtt v0.5.6 offline self-test: PASS")
     print("  - internal daily NDJSON capture primitive: OK")
     print("  - OP61 parameters 23..37 raw retention + OP63 extended raw IDs: OK")
     print("  - Cycle 1/2 Water ECO + Auto Heat read-only decode: OK")
@@ -825,6 +865,7 @@ def main():
     print("  - firmware-local ACK classification / no software double-ACK: OK")
     print("  - AUX/IDU/ODU/F3 telemetry samples + Alessio ODU offsets: OK")
     print("  - OP93/OP94 packed date/time + paired candidate Wh/W decode: OK")
+    print("  - OP64 native Output bucket decode + retransmission-safe daily total: OK")
     print("  - virtual AUX poll + firmware ACK classification: OK")
     print("  - AUX polling firmware-safety gate: OK")
     print("  - completed transaction does not block AUX polling: OK")

@@ -21,6 +21,7 @@ Focus of v0.4:
 - v0.5.3 full OP61 parameter 0..37 capture, arbitrary OP63 raw IDs and write-preservation guard
 - v0.5.4 controller date/time decode, OP90 Quiet/Night observation, Auto Heat/ECO state, and stronger self-origin filtering
 - v0.5.5 sparse IDU/ODU parameter events, corrected AUX flow semantics, native 0x0A thermal-output candidate, and model-aware residual electrical/COP estimation
+- v0.5.6 native OP64 Output-energy buckets (0.1 kWh/raw), persistent daily thermal totals, and OP64-based COP
 
 The bridge is expected to run H_SERIES firmware and expose raw bus traffic on
 P1P2/R/P1P2MQTT/bridge0 and writes on P1P2/W.
@@ -46,7 +47,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import yaml
 import paho.mqtt.client as mqtt
 
-VERSION = "0.5.5"
+VERSION = "0.5.6"
 
 HEX_LINE_RE = re.compile(r":\s*([0-9A-Fa-f]+)\s*$")
 ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
@@ -91,7 +92,7 @@ CYCLE_ENABLE_POOL = 0x08
 
 # Candidate monobloc energy profiles. These are engineering aids, not protocol
 # truths. Explicit config values always override profile values. Split systems
-# are intentionally out of scope for v0.5.5.
+# are intentionally out of scope for v0.5.6.
 MONOBLOC_PROFILES: Dict[str, Dict[str, Any]] = {
     "AHZ-044HCDS1": {
         "fan_model": "ZWB278D04A",
@@ -189,6 +190,10 @@ ENERGY_FIELDS = {
     "electrical_energy_corrected_today_candidate_kwh",
     "residual_electrical_power_estimate_w", "fan_power_estimate_w",
     "cop_op94_candidate", "cop_corrected_candidate", "candidate_energy_json",
+    "thermal_output_interval_raw", "thermal_output_interval_kwh",
+    "thermal_output_bucket_datetime", "thermal_output_today_kwh",
+    "thermal_output_native_json", "cop_native_op94_candidate",
+    "cop_native_corrected_candidate",
 }
 
 # Retained topics/entities published by 0.5.0 whose semantics were withdrawn in
@@ -778,6 +783,19 @@ class ProtocolEngine:
         self.candidate_energy_profile = self._candidate_energy_profile()
         self._load_candidate_energy_state()
 
+        # v0.5.6 native OP64 Output-energy buckets. Controlled 2026-09-21
+        # evidence shows a ~30-minute cadence and frame[16] * 0.1 kWh summing
+        # exactly to the wired-controller Energy Data -> Output(Day) total.
+        # Persist bucket identity as well as totals so retransmissions and daemon
+        # restarts cannot double-count a native bucket.
+        self.native_output_state: Dict[str, Any] = {"version": 1, "days": {}}
+        self.native_output_last_persist_at = 0.0
+        self.native_output_active_day = ""
+        self._load_native_output_state()
+        persisted_native_days = self.native_output_state.get("days", {})
+        if isinstance(persisted_native_days, dict) and persisted_native_days:
+            self.native_output_active_day = max(persisted_native_days)
+
         # Native IDU OP93 -> ODU OP94 occurs at about 300 s cadence, including
         # while the compressor is idle. Capture analysis on 2026-09-12/13 shows
         # that OP94 bytes 15..16 describe the preceding request window rather
@@ -887,6 +905,7 @@ class ProtocolEngine:
         if self._thermal_metering_enabled():
             self._publish_energy_values(None, None, None, valid=False)
         self._publish_op94_candidate(None, None, valid=False, force=True)
+        self._publish_native_output(force=True)
         self._publish_telemetry_freshness(now, force=True)
         self._publish_op94_freshness(now, force=True)
         if self._thermal_metering_enabled():
@@ -1155,6 +1174,17 @@ class ProtocolEngine:
             self._maybe_ack_controller_frame(src)
             return
 
+        # Native Energy Data Output bucket (OP64). This is emitted by the
+        # System Controller independently of OP61/OP63 status traffic.
+        if self._is_system_output_energy_op64(frame):
+            if self.addresses.learn("system_controller", src, "op64_output_energy_signature", 97, now):
+                self.publish_addresses(force=True)
+            self.last_system_controller_event_at = now
+            self._decode_system_output_energy_op64(frame)
+            self.pending_response_for_remote = ("system", src, now, 0x64)
+            self._maybe_ack_controller_frame(src)
+            return
+
         # Auxiliary controller status (documented address 242, current bus 0x79).
         if self._is_aux_status(frame):
             if self.addresses.learn("aux_controller", src, "aux_status_signature", 96, now):
@@ -1343,6 +1373,14 @@ class ProtocolEngine:
         return (f[7] == 0x60 and len(f) == 43 and f[8] == 0x3E) or (f[7] == 0x65 and len(f) == 41)
 
     @staticmethod
+    def _is_system_output_energy_op64(f: List[int]) -> bool:
+        # Native Energy Data Output bucket observed on the System Controller:
+        #   SRC 00 22 01 01 01 00 64 <packed datetime> ... <raw@16> ... CRC
+        # 34-byte frames recur at about 30-minute cadence. Controlled 2026-09-21
+        # validation established frame[16] * 0.1 kWh as the Output-energy bucket.
+        return len(f) == 34 and f[1] == 0x00 and f[3:8] == [0x01, 0x01, 0x01, 0x00, 0x64]
+
+    @staticmethod
     def _is_aux_status(f: List[int]) -> bool:
         return len(f) == 48 and f[1] == 0x00 and f[3:9] == [0x01, 0x01, 0x01, 0x01, 0x6C, 0x3E]
 
@@ -1509,6 +1547,9 @@ class ProtocolEngine:
             f"{self.prefix}/diagnostic/op94_unpaired_response_count",
             f"{self.prefix}/diagnostic/op94_last_seen_age_seconds",
             f"{self.prefix}/diagnostic/op94_fresh",
+            f"{self.prefix}/diagnostic/op64_timestamp_raw",
+            f"{self.prefix}/diagnostic/op64_controller_datetime",
+            f"{self.prefix}/diagnostic/op64_payload_hex",
             f"{self.prefix}/diagnostic/flow_candidate_fresh",
             f"{self.prefix}/diagnostic/self_origin_suppressed",
             f"{self.prefix}/diagnostic/self_origin_last_reason",
@@ -2061,7 +2102,7 @@ class ProtocolEngine:
             force=True,
         )
         if candidate_energy_wh is not None:
-            self._add_op94_candidate_energy(candidate_energy_wh)
+            self._add_op94_candidate_energy(candidate_energy_wh, op94_controller_datetime)
             self._publish_candidate_energy(now, force=True)
         self._publish_op94_freshness(now, force=True)
 
@@ -2082,6 +2123,113 @@ class ProtocolEngine:
             return datetime.now(tz).date().isoformat()
         except Exception:
             return datetime.now().astimezone().date().isoformat()
+
+    def _native_output_state_path(self) -> Path:
+        ecfg = self.cfg.get("energy", {}) if isinstance(self.cfg.get("energy", {}), dict) else {}
+        ncfg = ecfg.get("native_output", {}) if isinstance(ecfg.get("native_output", {}), dict) else {}
+        path = Path(str(ncfg.get("state_file", "./hnet2mqtt_native_output.json"))).expanduser()
+        if not path.is_absolute():
+            path = Path(str(self.cfg.get("_config_dir", "."))) / path
+        return path
+
+    def _load_native_output_state(self) -> None:
+        ecfg = self.cfg.get("energy", {}) if isinstance(self.cfg.get("energy", {}), dict) else {}
+        ncfg = ecfg.get("native_output", {}) if isinstance(ecfg.get("native_output", {}), dict) else {}
+        if not bool(ncfg.get("persist_state", True)):
+            return
+        path = self._native_output_state_path()
+        try:
+            if path.exists():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and int(data.get("version", 0)) == 1 and isinstance(data.get("days", {}), dict):
+                    self.native_output_state = data
+        except Exception as exc:
+            self.log.warning("Could not load native OP64 output state %s: %s", path, exc)
+
+    def _persist_native_output_state(self, force: bool = False) -> None:
+        ecfg = self.cfg.get("energy", {}) if isinstance(self.cfg.get("energy", {}), dict) else {}
+        ncfg = ecfg.get("native_output", {}) if isinstance(ecfg.get("native_output", {}), dict) else {}
+        if not bool(ncfg.get("persist_state", True)):
+            return
+        now = time.monotonic()
+        interval = float(ncfg.get("persist_interval_seconds", 60))
+        if not force and now - self.native_output_last_persist_at < interval:
+            return
+        path = self._native_output_state_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(path.suffix + ".tmp")
+            tmp.write_text(json.dumps(self.native_output_state, indent=2, sort_keys=True), encoding="utf-8")
+            tmp.replace(path)
+            self.native_output_last_persist_at = now
+        except Exception as exc:
+            self.log.warning("Could not persist native OP64 output state %s: %s", path, exc)
+
+    def _native_output_day_bucket(self, day: str) -> Dict[str, Any]:
+        days = self.native_output_state.setdefault("days", {})
+        bucket = days.setdefault(day, {"total_kwh": 0.0, "buckets": {}})
+        if not isinstance(bucket.get("buckets"), dict):
+            bucket["buckets"] = {}
+        keep_days = int(self.cfg.get("energy", {}).get("history_days", 14))
+        for old_day in sorted(days)[:-keep_days]:
+            days.pop(old_day, None)
+        return bucket
+
+    def _decode_system_output_energy_op64(self, f: List[int]) -> None:
+        if not self._is_system_output_energy_op64(f):
+            return
+        timestamp_raw = frame_hex(f[8:12])
+        controller_datetime = self._decode_controller_datetime(f[8:12])
+        raw = int(f[16])
+        energy_kwh = raw * 0.1
+        self.publish(f"{self.prefix}/diagnostic/op64_timestamp_raw", timestamp_raw, force=True)
+        self.publish(
+            f"{self.prefix}/diagnostic/op64_controller_datetime",
+            "" if controller_datetime is None else controller_datetime,
+            force=True,
+        )
+        self.publish(f"{self.prefix}/diagnostic/op64_payload_hex", frame_hex(f[8:-1]), force=True)
+        self.publish(f"{self.prefix}/energy/thermal_output_interval_raw", str(raw), force=True)
+        self.publish(f"{self.prefix}/energy/thermal_output_interval_kwh", f"{energy_kwh:.1f}", force=True)
+        self.publish(
+            f"{self.prefix}/energy/thermal_output_bucket_datetime",
+            "" if controller_datetime is None else controller_datetime,
+            force=True,
+        )
+
+        # Do not accumulate a malformed timestamp: retain the live bucket above
+        # as raw evidence, but daily assignment requires a valid controller date.
+        if controller_datetime is None:
+            return
+        day = controller_datetime[:10]
+        self.native_output_active_day = day
+        bucket = self._native_output_day_bucket(day)
+        # Controller timestamp is the bucket identity. Identical retransmissions
+        # are ignored. If a future controller rewrite changes the raw value at the
+        # same minute, replace that bucket and adjust the total by the delta.
+        key = controller_datetime
+        buckets = bucket["buckets"]
+        previous = buckets.get(key)
+        previous_kwh = float(previous.get("kwh", 0.0)) if isinstance(previous, dict) else 0.0
+        if previous is None or int(previous.get("raw", -1)) != raw:
+            buckets[key] = {"raw": raw, "kwh": energy_kwh, "timestamp": controller_datetime}
+            bucket["total_kwh"] = round(float(bucket.get("total_kwh", 0.0)) - previous_kwh + energy_kwh, 10)
+            self._persist_native_output_state(force=True)
+        self._publish_native_output(day=day, force=True)
+
+    def _publish_native_output(self, day: Optional[str] = None, force: bool = False) -> None:
+        # Prefer the day encoded by the last OP64 frame. At startup there is no
+        # such frame yet, so use the newest persisted controller day. This avoids
+        # applying the host/controller one-hour clock offset to historical totals.
+        days = self.native_output_state.get("days", {}) if isinstance(self.native_output_state.get("days", {}), dict) else {}
+        if day is None:
+            day = self.native_output_active_day or (max(days) if days else self._local_day())
+        bucket = days.get(day, {}) if isinstance(days.get(day, {}), dict) else {}
+        total = float(bucket.get("total_kwh", 0.0))
+        self.publish(f"{self.prefix}/energy/thermal_output_today_kwh", f"{total:.1f}", force=force)
+        doc = {"day": day, "current": bucket, "history": days, "scale_kwh_per_raw": 0.1}
+        self.publish(f"{self.prefix}/energy/thermal_output_native_json", json.dumps(doc, sort_keys=True), force=True)
+        self._publish_candidate_energy(force=force)
 
     def _candidate_energy_profile(self) -> Dict[str, Any]:
         unit_cfg = self.cfg.get("unit", {}) if isinstance(self.cfg.get("unit", {}), dict) else {}
@@ -2155,8 +2303,23 @@ class ProtocolEngine:
         except Exception as exc:
             self.log.warning("Could not persist candidate energy state %s: %s", path, exc)
 
-    def _candidate_day_bucket(self) -> Dict[str, float]:
-        day = self._local_day()
+    def _candidate_accounting_day(self) -> str:
+        # Align candidate electrical/residual totals with the controller-dated
+        # OP64 thermal day when that day is current/recent. This avoids a known
+        # host/controller clock offset from biasing daily native COP around midnight.
+        local_day = self._local_day()
+        active = self.native_output_active_day if hasattr(self, "native_output_active_day") else ""
+        if active:
+            try:
+                delta = abs((datetime.fromisoformat(local_day) - datetime.fromisoformat(active)).days)
+                if delta <= 1:
+                    return active
+            except ValueError:
+                pass
+        return local_day
+
+    def _candidate_day_bucket(self, day: Optional[str] = None) -> Dict[str, float]:
+        day = day or self._candidate_accounting_day()
         days = self.candidate_energy_state.setdefault("days", {})
         bucket = days.setdefault(day, {
             "thermal_0a_kwh": 0.0,
@@ -2204,7 +2367,7 @@ class ProtocolEngine:
         if not self._candidate_energy_enabled():
             return
         now = time.monotonic() if now is None else now
-        day = self._local_day()
+        day = self._candidate_accounting_day()
         if self.candidate_energy_last_update_at <= 0 or self.candidate_energy_last_day != day:
             self.candidate_energy_last_update_at = now
             self.candidate_energy_last_day = day
@@ -2224,10 +2387,11 @@ class ProtocolEngine:
             bucket["fan_kwh"] = float(bucket.get("fan_kwh", 0.0)) + fan_w * elapsed / 3600000.0
         self._persist_candidate_energy_state()
 
-    def _add_op94_candidate_energy(self, energy_wh: float) -> None:
+    def _add_op94_candidate_energy(self, energy_wh: float, controller_datetime: Optional[str] = None) -> None:
         if not self._candidate_energy_enabled():
             return
-        bucket = self._candidate_day_bucket()
+        day = controller_datetime[:10] if controller_datetime else self._candidate_accounting_day()
+        bucket = self._candidate_day_bucket(day)
         bucket["op94_kwh"] = float(bucket.get("op94_kwh", 0.0)) + float(energy_wh) / 1000.0
         self._persist_candidate_energy_state()
 
@@ -2235,13 +2399,18 @@ class ProtocolEngine:
         if not self._candidate_energy_enabled():
             return
         thermal_kw, _, fan_w, residual_w = self._candidate_instantaneous_powers()
-        bucket = self._candidate_day_bucket()
+        accounting_day = self._candidate_accounting_day()
+        bucket = self._candidate_day_bucket(accounting_day)
         thermal = float(bucket.get("thermal_0a_kwh", 0.0))
         op94 = float(bucket.get("op94_kwh", 0.0))
         circulation = float(bucket.get("circulation_kwh", 0.0))
         standby = float(bucket.get("standby_kwh", 0.0))
         fan = float(bucket.get("fan_kwh", 0.0))
         corrected = op94 + circulation + standby + fan
+        native_days = self.native_output_state.get("days", {}) if hasattr(self, "native_output_state") else {}
+        native_day = self.native_output_active_day or accounting_day
+        native_bucket = native_days.get(native_day, {}) if isinstance(native_days, dict) else {}
+        native_thermal = float(native_bucket.get("total_kwh", 0.0)) if isinstance(native_bucket, dict) else 0.0
         values: Dict[str, Any] = {
             "thermal_power_0a_candidate_kw": thermal_kw,
             "thermal_energy_0a_today_candidate_kwh": thermal,
@@ -2254,6 +2423,8 @@ class ProtocolEngine:
             "fan_power_estimate_w": fan_w,
             "cop_op94_candidate": None if op94 <= 0 else thermal / op94,
             "cop_corrected_candidate": None if corrected <= 0 else thermal / corrected,
+            "cop_native_op94_candidate": None if op94 <= 0 or native_thermal <= 0 else native_thermal / op94,
+            "cop_native_corrected_candidate": None if corrected <= 0 or native_thermal <= 0 else native_thermal / corrected,
         }
         self.telemetry.setdefault("energy", {}).update(values)
         for key, value in values.items():
@@ -2263,7 +2434,7 @@ class ProtocolEngine:
             else:
                 self.publish(topic, f"{float(value):.5f}".rstrip("0").rstrip("."), force=force)
         doc = {
-            "day": self._local_day(),
+            "day": accounting_day,
             "model": str(self.cfg.get("unit", {}).get("model", "auto")),
             "profile": self.candidate_energy_profile,
             "current": bucket,
@@ -3154,7 +3325,7 @@ class ProtocolEngine:
         reasons = self._control_preservation_guard_reasons(snapshot)
         if reasons:
             raise RuntimeError(
-                "write blocked by v0.5.5 preservation guard; active state is not yet proven "
+                "write blocked by preservation guard; active state is not yet proven "
                 "safe to preserve in Remote Command: " + ", ".join(reasons)
             )
 
@@ -4138,6 +4309,27 @@ class ProtocolEngine:
         tombstone("sensor", "energy_flow_source_candidate")
         tombstone("binary_sensor", "flow_candidate_fresh")
 
+        for key, name, unit, device_class, state_class, diagnostic in [
+            ("thermal_output_interval_raw", "Native Output bucket raw", None, None, "measurement", True),
+            ("thermal_output_interval_kwh", "Native thermal Output interval", "kWh", None, None, True),
+            ("thermal_output_today_kwh", "Native thermal Output today", "kWh", "energy", "total_increasing", False),
+        ]:
+            cfg = {"name": name, "state_topic": f"{self.prefix}/energy/{key}"}
+            if diagnostic:
+                cfg["entity_category"] = "diagnostic"
+            if unit:
+                cfg["unit_of_measurement"] = unit
+            if device_class:
+                cfg["device_class"] = device_class
+            if state_class:
+                cfg["state_class"] = state_class
+            entity("sensor", f"energy_{key}", cfg)
+        entity("sensor", "energy_thermal_output_bucket_datetime", {
+            "name": "Native thermal Output bucket datetime",
+            "state_topic": f"{self.prefix}/energy/thermal_output_bucket_datetime",
+            "entity_category": "diagnostic",
+        })
+
         candidate_enabled = self._candidate_energy_enabled()
         candidate_entities = [
             ("thermal_power_0a_candidate_kw", "Native thermal power 0x0A candidate", "kW", "power", "measurement"),
@@ -4151,6 +4343,8 @@ class ProtocolEngine:
             ("fan_power_estimate_w", "Outdoor fan power estimate", "W", "power", "measurement"),
             ("cop_op94_candidate", "COP using OP94 candidate", None, None, "measurement"),
             ("cop_corrected_candidate", "Corrected COP candidate", None, None, "measurement"),
+            ("cop_native_op94_candidate", "COP using native Output and OP94 candidate", None, None, "measurement"),
+            ("cop_native_corrected_candidate", "COP using native Output and corrected electrical candidate", None, None, "measurement"),
         ]
         for key, name, unit, device_class, state_class in candidate_entities:
             object_id = f"energy_{key}"
@@ -4298,6 +4492,7 @@ class ProtocolEngine:
                         self.log.error("Emergency unlock on shutdown failed: %s", exc)
                 self._persist_energy_state(force=True)
                 self._persist_candidate_energy_state(force=True)
+                self._persist_native_output_state(force=True)
                 self.capture.write("session_stop", reason="shutdown")
                 self.publish(f"{self.prefix}/availability", "offline", retain=True, force=True)
                 time.sleep(0.05)

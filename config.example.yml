@@ -192,7 +192,15 @@ energy:
   enabled: true
   aux_flow_scale_m3h_per_raw: 0.1
 
-  # v0.5.5 native/event-driven candidate COP estimator. Explicit numeric values
+  # v0.5.6 native OP64 Energy Data -> Output buckets. The decoder persists
+  # controller-dated bucket identities so retransmissions/restarts are not
+  # double-counted. Controlled validation establishes 0.1 kWh/raw.
+  native_output:
+    state_file: ./hnet2mqtt_native_output.json
+    persist_state: true
+    persist_interval_seconds: 60
+
+  # v0.5.5+ native/event-driven candidate COP estimator. Explicit numeric values
   # override the selected monobloc profile. With unit.model=AHZ-044HCDS1 the
   # profile supplies 0x0A scale=0.05 kW/raw, 8 W standby, 99 W circulation-only
   # whole-unit residual and 82 W outdoor-fan fallback. All remain candidates.
