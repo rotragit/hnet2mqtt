@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline self-test for hnet2mqtt v0.5.6. Does not connect to MQTT."""
+"""Offline self-test for hnet2mqtt v0.5.7. Does not connect to MQTT."""
 from types import SimpleNamespace
 from pathlib import Path
 import copy
@@ -86,7 +86,7 @@ def main():
         check(capture_path.exists(), "capture file was not created")
         rows = [json.loads(line) for line in capture_path.read_text(encoding="utf-8").splitlines() if line.strip()]
         check([r["kind"] for r in rows] == ["raw_rx", "mqtt_publish"], "capture event kinds")
-        check(all(r.get("app_version") == "0.5.6" for r in rows), "capture app version")
+        check(all(r.get("app_version") == "0.5.7" for r in rows), "capture app version")
 
     e = ProtocolEngine(cfg, cli)
     check(e.service_presence("pool") is False, "current installation must configure Pool absent")
@@ -254,7 +254,7 @@ def main():
     check(aux_cycle1 and valid_hseries_frame(aux_cycle1), "Cycle1 AUX sample invalid")
     e._decode_aux_status(aux_cycle1)
     check(e.telemetry["aux"]["water_flow_raw"] == 14, "Cycle1 AUX water flow raw")
-    check(abs(float(e.telemetry["aux"]["water_flow_m3h_candidate"]) - 1.4) < 1e-9, "Cycle1 AUX flow candidate")
+    check(abs(float(e.telemetry["aux"]["water_flow_m3h_approx"]) - 1.4) < 1e-9, "Cycle1 AUX flow candidate")
     check("water_flow_l_min" not in e.telemetry["aux"], "withdrawn AUX direct-L/min field still decoded")
     check("water_pump_speed_raw" not in e.telemetry["aux"], "removed AUX pump alias still decoded")
     check(e.telemetry["aux"]["wp1_pwm_command_percent"] == 5, "Cycle1 WP1 PWM command")
@@ -367,6 +367,7 @@ def main():
     e._decode_idu_telemetry(idu32)
     check(e.telemetry["idu"]["water_setpoint_heat"] == 40, "IDU heat setpoint")
     check(e.telemetry["idu"]["ambient_temperature_candidate"] == 25, "IDU ambient candidate")
+    check(abs(float(e.telemetry["idu"]["water_flow_m3h_approx"]) - 0.0) < 1e-9, "IDU OP9F coarse flow approximation")
 
     # ODU F2 mappings follow Alessio's published 28/36-byte layouts.
     odu36 = parse_raw_payload("23002401000101FF05A020000000020003198019002380139600000000000102F1D000DA")
@@ -375,7 +376,7 @@ def main():
     check(e.telemetry["odu"]["outdoor_temperature"] == 25, "ODU36 outdoor temperature")
     check(e.telemetry["odu"]["evap_gas_temperature"] == 25, "ODU36 evap gas temperature")
     check(e.telemetry["odu"]["discharge_temperature"] == 35, "ODU36 discharge temperature")
-    check(e.telemetry["odu"]["idu_liquid_temperature_candidate"] == 19, "ODU36 IDU liquid candidate")
+    check(e.telemetry["odu"]["field23_raw"] == 19, "ODU36 former liquid field retained raw")
     check(e.telemetry["odu"]["compressor_frequency_hz"] == 0, "ODU36 compressor frequency")
     check(e.telemetry["odu"]["compressor_current_a"] == 0, "ODU36 compressor current")
     check(e.telemetry["odu"]["evo_percent"] == 0, "ODU36 EVO")
@@ -389,7 +390,7 @@ def main():
     check(e.telemetry["odu"]["outdoor_temperature"] == 16, "ODU28 outdoor temperature")
     check(e.telemetry["odu"]["evap_gas_temperature"] == 14, "ODU28 evap gas temperature")
     check(e.telemetry["odu"]["discharge_temperature"] == 34, "ODU28 discharge temperature")
-    check(e.telemetry["odu"]["idu_liquid_temperature_candidate"] == 15, "ODU28 IDU liquid candidate")
+    check(e.telemetry["odu"]["field15_raw"] == 15, "ODU28 former liquid field retained raw")
     check(e.telemetry["odu"]["compressor_frequency_hz"] == 31, "ODU28 compressor frequency")
     check(e.telemetry["odu"]["compressor_current_a"] == 2, "ODU28 compressor current")
     check(e.telemetry["odu"]["evo_percent"] == 12, "ODU28 EVO")
@@ -440,7 +441,7 @@ def main():
     miss_engine._expire_op93_pending(2002.1)
     check(miss_engine.op94_missing_response_count == 1, "missing OP94 response not counted")
 
-    # v0.5.6 native OP64 Output-energy buckets. The two controlled DHW buckets
+    # v0.5.7 native OP64 Output-energy buckets. The two controlled DHW buckets
     # 27 and 33 raw must decode as 2.7 + 3.3 = 6.0 kWh, while retransmission of
     # an identical bucket must not increment the daily total.
     op64_zero = parse_raw_payload("49002201010100649AA9330700000000000000000000000000000000000000000040")
@@ -463,21 +464,28 @@ def main():
     check(last_by_topic[f"{e.prefix}/energy/thermal_output_interval_raw"] == "33", "OP64 raw publication")
     check(last_by_topic[f"{e.prefix}/energy/thermal_output_interval_kwh"] == "3.3", "OP64 kWh publication")
     check(last_by_topic[f"{e.prefix}/energy/thermal_output_bucket_datetime"] == "2026-09-21T20:07", "OP64 timestamp decode")
-    check(last_by_topic[f"{e.prefix}/energy/thermal_output_today_kwh"] == "6.0", "OP64 daily Output publication")
+    check(last_by_topic[f"{e.prefix}/energy/thermal_output_today_from_intervals_kwh"] == "6.0", "OP64 daily Output publication")
 
     # v0.5.5 sparse IDU parameter/value stream: promote live temperatures and
-    # preserve every raw parameter. 0x0A is the native thermal-output candidate.
+    # preserve every raw parameter. 0x06 is DHW temperature, 0x08 PHEX outlet, and 0x0A remains raw only.
     idu_event = parse_raw_payload("1900120101010006350738083809330A647B")
     check(idu_event and valid_hseries_frame(idu_event) and e._is_idu_parameter_events(idu_event), "IDU sparse event signature")
     e._decode_idu_parameter_events(idu_event, time.monotonic())
     check(e.telemetry["idu"]["liquid_temperature"] == 56, "IDU event liquid temperature")
-    check(e.telemetry["idu"]["water_out_temperature"] == 56, "IDU event water outlet")
+    check(e.telemetry["idu"]["phex_out_temperature"] == 56, "IDU event PHEX outlet")
     check(e.telemetry["idu"]["water_inlet_temperature"] == 51, "IDU event water inlet")
     check(e.telemetry["idu"]["thermal_output_0a_raw"] == 100, "IDU event 0x0A raw")
-    check(e.telemetry["idu"]["event_param_06_raw"] == 53, "IDU unknown sparse parameter preservation")
+    check(e.telemetry["idu"]["dhw_temperature"] == 53, "IDU sparse DHW temperature")
+    check(e.telemetry["idu"]["event_param_06_raw"] == 53, "IDU sparse parameter 06 raw preservation")
+    idu_event_v57 = [0x19, 0x00, 0x12, 0x01, 0x01, 0x01, 0x00, 0x03, 55, 0x06, 42, 0x08, 50, 0x09, 43, 0x0A, 110, 0x00]
+    e._decode_idu_parameter_events(idu_event_v57, time.monotonic())
+    check(e.telemetry["idu"]["active_water_target"] == 55, "IDU sparse active water target")
+    check(e.telemetry["idu"]["dhw_temperature"] == 42, "IDU sparse DHW temperature v0.5.7")
+    check(e.telemetry["idu"]["phex_out_temperature"] == 50, "IDU sparse PHEX outlet v0.5.7")
+    check("thermal_power_0a_candidate_kw" not in e.telemetry["idu"], "withdrawn 0x0A power telemetry still published")
 
     # Sparse ODU events: 0x11 tracks compressor frequency at higher cadence;
-    # 0x0F tracks the F2 liquid-temperature candidate.
+    # 0x0F remains raw after the former liquid-temperature label was disproved.
     odu_freq_event = parse_raw_payload("23000A010001FF110AEE")
     odu_temp_event = parse_raw_payload("23000A010001FF0F15EF")
     check(odu_freq_event and valid_hseries_frame(odu_freq_event) and e._is_odu_parameter_events(odu_freq_event), "ODU frequency event signature")
@@ -485,7 +493,7 @@ def main():
     e._decode_odu_parameter_events(odu_freq_event, time.monotonic())
     e._decode_odu_parameter_events(odu_temp_event, time.monotonic())
     check(e.telemetry["odu"]["compressor_frequency_hz"] == 10, "ODU sparse compressor frequency")
-    check(e.telemetry["odu"]["odu_event_idu_liquid_temperature_candidate"] == 21, "ODU sparse liquid temperature")
+    check(e.telemetry["odu"]["odu_event_param_0F_raw"] == 21, "ODU sparse 0x0F raw preservation")
 
     # Candidate COP estimator profile for the reference AHZ-044HCDS1. Test
     # piecewise integration directly with controlled monotonic timestamps.
@@ -495,14 +503,14 @@ def main():
     cand_cfg.setdefault("energy", {}).setdefault("candidate_cop", {})["enabled"] = True
     cand_cfg["energy"]["candidate_cop"]["persist_state"] = False
     ce = ProtocolEngine(cand_cfg, cli)
-    ce.idu_event_params[0x0A] = 100       # 5.0 kW thermal candidate
+    ce.idu_event_params[0x0A] = 100       # retained raw only in v0.5.7
     ce.telemetry["aux"]["water_flow_raw"] = 14
     ce.telemetry["odu"]["compressor_frequency_hz"] = 40
     ce.candidate_energy_last_update_at = 1000.0
     ce.candidate_energy_last_day = ce._local_day()
     ce._integrate_candidate_energy(1060.0)
     cb = ce._candidate_day_bucket()
-    check(abs(cb["thermal_0a_kwh"] - (5.0 / 60.0)) < 1e-6, "0x0A thermal integration")
+    check("thermal_0a_kwh" not in cb, "withdrawn 0x0A thermal integration still active")
     check(abs(cb["circulation_kwh"] - (0.099 / 60.0)) < 1e-6, "circulation residual integration")
     check(abs(cb["fan_kwh"] - (0.082 / 60.0)) < 1e-6, "fan residual integration")
     ce._add_op94_candidate_energy(100.0)
@@ -511,13 +519,13 @@ def main():
     ce._publish_candidate_energy(force=True)
     corrected = float(ce.telemetry["energy"]["electrical_energy_corrected_today_candidate_kwh"])
     check(corrected > 0.102, "corrected electrical candidate did not include residuals")
-    check(float(ce.telemetry["energy"]["cop_corrected_candidate"]) > 0, "corrected COP candidate missing")
+    check(float(ce.telemetry["energy"]["cop_native_corrected_candidate"]) > 0, "native corrected COP candidate missing")
     ce.client = _DiscoveryClient()
     ce.publish_discovery()
     for object_id in ("energy_cop_native_op94_candidate", "energy_cop_native_corrected_candidate"):
         cfg_msgs = [payload for topic, payload, _q, _r in ce.client.messages
                     if topic == f"homeassistant/sensor/hisense_hnet/{object_id}/config"]
-        check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.6 native COP discovery missing {object_id}")
+        check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.7 native COP discovery missing {object_id}")
 
     # ODU-controller (documented 243/current 0xF3) C0 sample is captured raw.
     f3 = parse_raw_payload("F30130010000FFC0060100040020300000000000005916248E04003C285500093803CF00000000340011001600000072")
@@ -547,14 +555,14 @@ def main():
     # Thermal integration is opt-in in 0.5.2 because IDU inlet/outlet samples
     # are sparse on the reference unit. Enable it only for this arithmetic test.
     e.cfg.setdefault("energy", {})["thermal_metering_enabled"] = True
-    e.telemetry["aux"]["water_flow_m3h_candidate"] = 0.96  # 16 L/min for arithmetic regression
-    e.telemetry_updated_at["aux"]["water_flow_m3h_candidate"] = t0
+    e.telemetry["aux"]["water_flow_m3h_approx"] = 0.96  # 16 L/min for arithmetic regression
+    e.telemetry_updated_at["aux"]["water_flow_m3h_approx"] = t0
     # One minute at 16 L/min and delta-T 5 K is about 5.581 kW and 0.093 kWh.
     e._update_energy(t0)
     t1 = t0 + 60.0
     for key in ("water_flow_raw", "water_inlet_temperature_candidate", "water_out_temperature_candidate"):
         e.telemetry_updated_at["idu"][key] = t1
-    e.telemetry_updated_at["aux"]["water_flow_m3h_candidate"] = t1
+    e.telemetry_updated_at["aux"]["water_flow_m3h_approx"] = t1
     e._update_energy(t1)
     power = float(e.telemetry["energy"]["thermal_power_candidate_kw"])
     today = float(e.telemetry["energy"]["thermal_energy_today_candidate_kwh"])
@@ -693,14 +701,21 @@ def main():
                     if t == "homeassistant/sensor/hisense_hnet/aux_water_flow_raw/config"]
     check(flow_raw_cfg and flow_raw_cfg[-1] != "", "AUX water flow raw discovery missing")
     flow_cfg = [p for t, p, _q, _r in cleanup_engine.client.messages
-                if t == "homeassistant/sensor/hisense_hnet/aux_water_flow_m3h_candidate/config"]
-    check(flow_cfg and "water_flow_m3h_candidate" in flow_cfg[-1], "candidate water flow discovery missing")
+                if t == "homeassistant/sensor/hisense_hnet/aux_water_flow_m3h_approx/config"]
+    check(flow_cfg and "water_flow_m3h_approx" in flow_cfg[-1], "approximate water flow discovery missing")
     old_lpm_cfg = [p for t, p, _q, _r in cleanup_engine.client.messages
                    if t == "homeassistant/sensor/hisense_hnet/aux_water_flow_l_min/config"]
     check(old_lpm_cfg and old_lpm_cfg[-1] == "", "withdrawn direct-L/min discovery not tombstoned")
     old_pump_cfg = [p for t, p, _q, _r in cleanup_engine.client.messages
                     if t == "homeassistant/sensor/hisense_hnet/aux_water_pump_speed_raw/config"]
     check(old_pump_cfg and old_pump_cfg[-1] == "", "removed AUX pump alias not tombstoned")
+    for object_id in ("energy_thermal_power_0a_candidate_kw", "energy_thermal_energy_0a_today_candidate_kwh",
+                      "energy_cop_op94_candidate", "energy_cop_corrected_candidate",
+                      "energy_thermal_output_today_kwh", "odu_idu_liquid_temperature_candidate",
+                      "idu_water_out_temperature"):
+        msgs = [p for t, p, _q, _r in cleanup_engine.client.messages
+                if t == f"homeassistant/sensor/hisense_hnet/{object_id}/config"]
+        check(msgs and msgs[-1] == "", f"withdrawn discovery not tombstoned: {object_id}")
     freq_cfg = [p for t, p, _q, _r in cleanup_engine.client.messages
                 if t == "homeassistant/sensor/hisense_hnet/odu_compressor_frequency_hz/config"]
     check(freq_cfg and '"unit_of_measurement": "Hz"' in freq_cfg[-1], "canonical compressor frequency discovery missing")
@@ -716,10 +731,10 @@ def main():
         check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.5 discovery missing {object_id}")
 
     for object_id in ("energy_thermal_output_interval_raw", "energy_thermal_output_interval_kwh",
-                      "energy_thermal_output_today_kwh", "energy_thermal_output_bucket_datetime"):
+                      "energy_thermal_output_today_from_intervals_kwh", "energy_thermal_output_bucket_datetime"):
         cfg_msgs = [p for t, p, _q, _r in cleanup_engine.client.messages
                     if t == f"homeassistant/sensor/hisense_hnet/{object_id}/config"]
-        check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.6 native Output discovery missing {object_id}")
+        check(cfg_msgs and cfg_msgs[-1].startswith("{"), f"v0.5.7 native Output discovery missing {object_id}")
 
     # Reset to baseline before transaction tests.
     e.state.apply_status(status)
@@ -852,7 +867,7 @@ def main():
     check(e._refresh_firmware_auto_ack_conflict(physical_now + timeout + 0.1) is False, "expired conflict not cleared")
     check(not e.firmware_auto_ack_conflict_reported, "conflict log guard remained latched")
 
-    print("hnet2mqtt v0.5.6 offline self-test: PASS")
+    print("hnet2mqtt v0.5.7 offline self-test: PASS")
     print("  - internal daily NDJSON capture primitive: OK")
     print("  - OP61 parameters 23..37 raw retention + OP63 extended raw IDs: OK")
     print("  - Cycle 1/2 Water ECO + Auto Heat read-only decode: OK")
@@ -873,7 +888,7 @@ def main():
     print("  - installation-aware service inference + Pool absence handling: OK")
     print("  - corrected AUX flow raw/candidate semantics + WP1 PWM command: OK")
     print("  - sparse IDU/ODU parameter-event decode + raw preservation: OK")
-    print("  - AHZ-044 candidate 0x0A/residual-energy/COP arithmetic: OK")
+    print("  - 0x0A power withdrawal + residual electrical/native OP64 COP arithmetic: OK")
     print("  - zero-flow/stale energy invalidation: OK")
     print("  - volatile retained cleanup + telemetry freshness: OK")
     print("  - fresh-status queued control flow: OK")

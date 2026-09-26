@@ -10,3 +10,6 @@ v0.5.6 adds:
 - `VALIDATION_V056_OP64_20260920_21.txt` — replay summary over the extracted two-day OP64 corpus;
 - `VALIDATION_V056_SELFTEST.txt` — offline decoder regression result;
 - `VALIDATION_V056_DISCOVERY_MANIFEST.txt` — Home Assistant discovery-manifest check.
+
+
+v0.5.7 adds `VALIDATION_V057_PROTOCOL.md` and `VALIDATION_V057_SELFTEST.txt` for the cross-installation semantic corrections and withdrawn mappings.

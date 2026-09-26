@@ -1,14 +1,7 @@
-# Publication notes for v0.5.6
+# Publication notes for v0.5.7
 
-This tree is the GitHub-ready external decoder baseline.
+Release base: v0.5.6-work (`faf7f7c`).
 
-Excluded intentionally:
+This release changes decoder semantics and MQTT naming only. It does not change H-NET control frames, lock/unlock behavior, firmware ACK handling or P1P2MQTT firmware requirements.
 
-- P1P2MQTT firmware patches and firmware patching tools;
-- full raw capture corpora;
-- local runtime configuration and state;
-- historical standalone release patch/install bundles that pre-date Git as the
-  source of truth.
-
-The repository currently does not select an open-source licence. Choose and add a
-`LICENSE` file before inviting broad third-party redistribution or contribution.
+Before publishing, run `python3 selftest.py`, verify the v0.5.7 discovery manifest, and review `Documentation/Releases/MIGRATION_v0.5.6_to_v0.5.7.md`.

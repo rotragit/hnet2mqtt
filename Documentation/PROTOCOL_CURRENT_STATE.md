@@ -1,4 +1,14 @@
-# Current protocol state — v0.5.6
+# Current protocol state — v0.5.7
+
+## v0.5.7 corrections
+
+- IDU 0x06 = DHW temperature (CONFIRMED).
+- IDU 0x08 = PHEX outlet temperature (CONFIRMED); the former generic sparse water-outlet name is withdrawn.
+- IDU 0x03 = active/operational water target (STRONG).
+- AUX OP6C f[40] and IDU OP9F f[20] = same coarse WATER FLOW value (CONFIRMED semantic); raw*0.1 m3/h is approximate/quantized.
+- IDU 0x0A remains raw; universal 0.05 kW/raw instantaneous-power semantics are WITHDRAWN.
+- ODU F2 f[15]/f[23] IDU-liquid candidate is WITHDRAWN; sparse ODU 0x0F is raw only.
+- OP64 frame[16] = 0.1 kWh quantized thermal Output interval (CONFIRMED). Daily sums are explicitly reconstructed from intervals and may differ by a few tenths from the controller's finer internal accumulator.
 
 This is the compact current-state reference. Historical corrections and rationale are in `PROJECT_HISTORY.md`.
 
@@ -157,7 +167,7 @@ For flow, synchronized controller readings disproved direct L/min. v0.5.5 publis
 
 ```text
 water_flow_raw
-water_flow_m3h_candidate = raw * 0.1
+water_flow_m3h_approx = raw * 0.1
 ```
 
 The second remains a candidate.

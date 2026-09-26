@@ -68,7 +68,7 @@ def main() -> int:
     by_day = defaultdict(list)
     for dt, raw in sorted(unique):
         by_day[dt[:10]].append((dt, raw))
-    print("=== hnet2mqtt v0.5.6 OP64 replay ===")
+    print("=== hnet2mqtt v0.5.7 OP64 replay ===")
     print(f"unique_buckets={len(unique)} duplicates={duplicates} malformed_datetime={malformed}")
     for day, rows in sorted(by_day.items()):
         total_raw = sum(raw for _, raw in rows)

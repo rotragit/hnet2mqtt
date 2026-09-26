@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay NDJSON TX intents/RX frames through v0.5.6 echo/origin classification.
+"""Replay NDJSON TX intents/RX frames through v0.5.7 echo/origin classification.
 
 This is offline-only: it does not connect to MQTT and never writes to H-NET.
 """
@@ -100,7 +100,7 @@ def main() -> int:
                         # controller-panel feature experiments.
                         external_remote_frames += 1
 
-    print("=== H-NET v0.5.6 TX echo/origin replay ===")
+    print("=== H-NET v0.5.7 TX echo/origin replay ===")
     print(f"echo_window_seconds={engine._tx_echo_timeout_seconds():.1f}")
     print(f"self_origin_window_seconds={engine._self_origin_timeout_seconds():.1f}")
     print(f"tx_intents={intents}")

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.7
+
+- Confirm IDU sparse/full `0x06` as DHW tank temperature and `0x08` as PHEX outlet temperature from synchronized cross-installation observations.
+- Expose `0x03` as active/operational water target.
+- Confirm AUX OP6C `f[40]` and IDU OP9F `f[20]` as the same coarse WATER FLOW field; rename the engineering conversion to `water_flow_m3h_approx`.
+- Withdraw the universal `0x0A * 0.05 kW/raw` instantaneous thermal-power interpretation and all `0x0A`-based daily/COP entities; retain `0x0A` raw.
+- Withdraw the former ODU F2 `f[15]/f[23]` IDU-liquid candidate and sparse ODU `0x0F` alias; retain raw bytes.
+- Rename the OP64 daily aggregate to `thermal_output_today_from_intervals_kwh` and document per-bucket quantization versus the controller's finer internal day accumulator.
+- Keep OP64 as the canonical thermal numerator for candidate COP.
+- Add v0.5.7 discovery manifest, cleanup/rollback handling, migration notes and regression tests.
+
 ## 0.5.6
 
 - Decode System Controller OP64 native Energy Data Output buckets with controller-local timestamp and confirmed `0.1 kWh/raw` scale.

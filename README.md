@@ -1,4 +1,4 @@
-# hnet2mqtt v0.5.6
+# hnet2mqtt v0.5.7
 
 External Hisense/Hitachi H-NET/HBS decoder and MQTT/Home Assistant bridge for
 P1P2MQTT H_SERIES installations.
@@ -14,7 +14,7 @@ or unknown; experimental energy coefficients are not Hisense specifications.
 Raw capture corpora are also kept outside the Git repository; validation results
 and small evidence extracts are retained under `Documentation/Validation/`.
 
-v0.5.6 builds on the tagged v0.5.5 Git baseline and adds native OP64 Energy Data Output decoding validated by the controlled 2026-09-21 DHW run.
+v0.5.7 builds on v0.5.6 and consolidates the cross-installation telemetry findings from the 2026-09-23..26 synchronized captures while retaining native OP64 Energy Data Output as the canonical thermal-energy path.
 
 ## Repository boundary
 
@@ -28,26 +28,37 @@ For development, release and patch workflow see `DEVELOPMENT.md`.
 
 
 
-## What is new in v0.5.6
+## What is new in v0.5.7
+
+- Promotes sparse/full IDU `0x06` to confirmed DHW tank temperature.
+- Corrects IDU `0x08` to confirmed PHEX outlet temperature; the old generic `water_out_temperature` sparse label is withdrawn.
+- Publishes IDU `0x03` as the active/operational water target (`active_water_target`), distinct from a stored user setpoint.
+- Confirms AUX OP6C `f[40]` and IDU OP9F `f[20]` as the same coarse WATER FLOW quantity. The wire byte remains canonical; `raw * 0.1 m3/h` is exposed only as `*_water_flow_m3h_approx`.
+- Withdraws `0x0A * 0.05 kW/raw` as a reliable instantaneous thermal-power mapping. `0x0A` remains available as raw evidence only.
+- Withdraws the former ODU F2 `f[15]/f[23] = IDU liquid temperature` candidate and the sparse ODU `0x0F` semantic alias; both values remain available as raw evidence.
+- Renames the OP64 daily sum to `thermal_output_today_from_intervals_kwh` to state explicitly that it is reconstructed from 0.1 kWh quantized buckets. Multi-day validation shows this sum can differ by a few tenths from the controller's internally accumulated `Total(Day)`.
+- Candidate COP views now use OP64 thermal energy; the historical `0x0A`-based COP entities are withdrawn.
+
+## What was new in v0.5.6
 
 - Decodes System Controller `OP64` native Energy Data Output buckets.
 - Reuses the packed controller-local timestamp decoder already validated for OP93/OP94.
 - Publishes `frame[16]` as the native Output bucket with confirmed scale `0.1 kWh/raw`.
 - Persists controller-dated bucket identities and daily totals so duplicate/retransmitted OP64 frames and daemon restarts do not double-count energy.
 - Adds native thermal Output interval/day Home Assistant entities and native-thermal COP views using the existing OP94/residual electrical model.
-- Keeps IDU event `0x0A * 0.05 kW/raw` as a live thermal-power **candidate**; OP64 is now the preferred native daily thermal-energy source.
+- Keeps IDU event `0x0A` as raw evidence only; v0.5.7 withdraws the former `0.05 kW/raw` instantaneous-power interpretation. OP64 is the native daily thermal-energy source.
 - Adds an offline `op64_replay_check.py` tool and records the 2026-09-20/21 replay validation under `Documentation/Validation/`.
 
 Controlled 2026-09-21 validation is exact at the displayed 0.1 kWh resolution: the pre-test OP64 buckets sum to `14.4 kWh`; the controlled DHW run adds `2.7 + 3.3 = 6.0 kWh`; the resulting `20.4 kWh` equals the wired-controller `Output(Day)` value.
 
-## What is new in v0.5.5
+## Historical v0.5.5 changes (superseded where noted)
 
 - Decodes the sparse IDU `(parameter_id,value)` stream and promotes the validated live fields: `0x05` IDU gas temperature, `0x07` IDU liquid temperature, `0x08` water outlet, `0x09` water inlet. Unknown event parameters are retained as raw evidence.
-- Exposes IDU parameter `0x0A` as `thermal_output_0a_raw` and, when candidate COP estimation is enabled, as `thermal_power_0a_candidate_kw`. The current AHZ-044 profile uses the empirically supported candidate scale `0.05 kW/raw`; this remains a candidate, not a published protocol fact.
-- Decodes short ODU parameter events: `0x11` is promoted to live compressor frequency and `0x0F` is retained as the ODU-event liquid-temperature candidate. Unknown ODU event IDs are preserved.
-- Corrects AUX `f[40]`: it is flow-related but is **not** literal L/min. v0.5.5 publishes the wire value as `water_flow_raw` and an explicitly-candidate `water_flow_m3h_candidate` using a configurable default scale of `0.1 m3/h/raw`.
-- Adds monobloc candidate energy profiles. For the reference `AHZ-044HCDS1`, the built-in profile contains the measured/candidate values used during validation: 8 W standby, 99 W whole-unit circulation state, 82 W outdoor-fan fallback, and `0x0A * 0.05 kW` thermal output. Every value can be overridden in YAML.
-- Adds daily candidate energy/COP telemetry: native `0x0A` thermal kWh, OP94 electrical kWh, circulation/standby/fan residual estimates, corrected electrical kWh, `COP using OP94`, and `corrected COP`.
+- v0.5.5 exposed IDU parameter `0x0A` as a `0.05 kW/raw` thermal-power candidate. **Superseded by v0.5.7:** only `thermal_output_0a_raw` remains.
+- Decodes short ODU parameter events: `0x11` is promoted to live compressor frequency. **Superseded by v0.5.7:** `0x0F` is now raw-only after withdrawal of the former F2 liquid-temperature label.
+- Corrects AUX `f[40]`: it is flow-related but is **not** literal L/min. v0.5.5 publishes the wire value as `water_flow_raw` and a coarse `water_flow_m3h_approx` using a configurable default scale of `0.1 m3/h/raw`.
+- Adds monobloc residual electrical profiles. In v0.5.7 the AHZ-044 profile retains 8 W standby, 99 W whole-unit circulation state and 82 W ODU-active residual; the old `0x0A` thermal scale is removed.
+- Adds candidate electrical/residual accounting. In v0.5.7 COP uses OP64 thermal energy; the old `0x0A` thermal kWh/COP views are withdrawn.
 - No split-system residual profile is validated in v0.5.5. Split installations may intentionally run the estimator with explicit numeric overrides for comparison; see `examples/split_energy_experimental.yml`.
 
 The candidate COP estimator is disabled by default in the generic config. To enable it for the reference monobloc, set:
@@ -327,12 +338,12 @@ PUMP SPEED. v0.5.5 corrects the engineering interpretation of byte 40 after
 synchronized comparison with the wired controller:
 
     hisense_hnet/telemetry/aux/water_flow_raw
-    hisense_hnet/telemetry/aux/water_flow_m3h_candidate
+    hisense_hnet/telemetry/aux/water_flow_m3h_approx
     hisense_hnet/telemetry/aux/wp1_pwm_command_percent
 
 `water_flow_l_min` is withdrawn. On the reference installation, raw 14 was seen
 while the wired controller displayed approximately 1.391..1.410 m3/h, so the
-default candidate conversion is `raw * 0.1 m3/h`. It is intentionally labelled
+default coarse approximation is `raw * 0.1 m3/h`. It is intentionally labelled
 candidate because the three-decimal display resolution is not present in the raw
 byte and the exact conversion/filtering remains under investigation.
 

@@ -1,6 +1,6 @@
 # Open questions and next experiments
 
-This file is the active reverse-engineering backlog for v0.5.6+.
+This file is the active reverse-engineering backlog for v0.5.7+.
 
 ## 1. Outdoor fan step and actual RPM — highest priority
 
@@ -98,3 +98,17 @@ Retain raw values and look for controlled opportunities to map them. The preserv
 The wired controller/panel used to display Energy Data is on a **different bus** from the H-NET/P1P2 segment being decoded. Panel history is therefore an independent reference, not evidence that navigating a panel page must generate an H-NET request.
 
 This distinction must remain explicit in future analysis.
+
+
+## Closed in v0.5.7
+
+- IDU 0x06 DHW tank temperature.
+- IDU 0x08 PHEX outlet temperature.
+- AUX OP6C f[40] / IDU OP9F f[20] coarse WATER FLOW semantic.
+- Former ODU F2 IDU-liquid candidate: disproved and withdrawn.
+
+## Still open
+
+- Exact high-resolution flow representation, if exposed anywhere on H-NET 1/2.
+- Exact semantic/scale of IDU 0x0A beyond being output/capacity-related.
+- Exact semantic of ODU sparse parameter 0x0F after withdrawal of the liquid-temperature alias.

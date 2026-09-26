@@ -353,3 +353,8 @@ The project now has four separate layers of truth:
 4. **installation calibration** — residual power values measured on a specific machine.
 
 Keeping those layers distinct is what allows the decoder to become more useful without turning hypotheses into protocol facts.
+
+
+## 19. v0.5.7 — cross-installation semantic correction
+
+Synchronized monobloc/split observations promoted IDU 0x06 as DHW temperature and 0x08 as PHEX outlet, confirmed the coarse flow quantity shared by AUX OP6C f[40] and IDU OP9F f[20], and disproved the former ODU F2 IDU-liquid label. Later DHW dynamics also showed that IDU 0x0A could not be treated as a universal instantaneous thermal-power value despite its earlier day-integral correlation. OP64 therefore became the sole native thermal-energy basis for runtime COP views.

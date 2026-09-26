@@ -1,4 +1,16 @@
-# Protocol notes - v0.5.6
+# Protocol notes - v0.5.7
+
+## v0.5.7 cross-installation corrections
+
+CONFIRMED: IDU parameter `0x06` is DHW tank temperature; `0x08` is PHEX outlet temperature; `0x09` remains water inlet; `0x05` gas and `0x07` liquid remain confirmed. IDU `0x03` is the active/operational water target sent toward the ODU, not necessarily the stored user setpoint.
+
+CONFIRMED: AUX OP6C byte 40 and IDU OP9F byte 20 carry the same coarse water-flow quantity. `raw * 0.1 m3/h` is useful as an approximate/quantized engineering value but does not reproduce the controller's higher-resolution display.
+
+WITHDRAWN: `IDU 0x0A * 0.05 kW/raw` is not a reliable instantaneous thermal-power mapping. The historical 2026-09-19 day-integral correlation remains documented as evidence, but v0.5.7 retains `0x0A` only as an output/capacity-related raw field. OP64 is the canonical native thermal-energy source.
+
+WITHDRAWN: ODU F2 `f[15]` (28-byte form) / `f[23]` (36-byte form) is not promoted as IDU liquid temperature; synchronized split/monobloc observations contradict that label. Sparse ODU parameter `0x0F` is therefore retained raw only.
+
+OP64 remains CONFIRMED at `frame[16] * 0.1 kWh` per approximately 30-minute bucket. The sum of quantized buckets is explicitly a reconstructed daily value; on 2026-09-23 it summed to 42.0 kWh while the controller reported 41.7 kWh, consistent with finer internal accumulation followed by per-bucket quantization.
 
 ## Native OP64 Energy Data Output (2026-09-21)
 

@@ -8,7 +8,6 @@ energy:
   candidate_cop:
     enabled: true
     # "auto" uses the AHZ-044HCDS1 profile values below.
-    thermal_0a_kw_per_raw: auto   # profile: 0.05 kW/raw
     standby_w: auto               # profile: 8 W
     circulation_w: auto           # profile: 99 W whole-unit circulation state
     fan_fallback_w: auto          # profile: 82 W; calibrated residual, pending fan-step/RPM decode

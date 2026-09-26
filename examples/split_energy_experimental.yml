@@ -13,7 +13,6 @@ energy:
   enabled: true
   candidate_cop:
     enabled: true
-    thermal_0a_kw_per_raw: 0.05
     standby_w: 8
     circulation_w: 99
     fan_fallback_w: 82

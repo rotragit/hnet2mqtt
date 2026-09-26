@@ -18,7 +18,7 @@ Example:
 ```bash
 git checkout main
 git pull --ff-only
-./tools/apply_patch.sh /tmp/PATCH_v0.5.5_to_v0.5.6.patch --commit "Release v0.5.6"
+./tools/apply_patch.sh /tmp/PATCH_v0.5.6_to_v0.5.7.patch --commit "Release v0.5.7"
 ./tools/build_release.sh HEAD
 ```
 
@@ -67,7 +67,7 @@ checksum beside it.
 For a tagged release:
 
 ```bash
-./tools/build_release.sh v0.5.6
+./tools/build_release.sh v0.5.7
 ```
 
 ## Installing a built archive on the reference host
@@ -77,7 +77,7 @@ The existing reference installation uses versioned directories such as
 keeps that layout while deriving the current directory from the installed unit:
 
 ```bash
-./tools/install_release.sh dist/hnet2mqtt-v0.5.6.tar.gz
+./tools/install_release.sh dist/hnet2mqtt-v0.5.7.tar.gz
 ```
 
 It preserves `config.yml` and persistent state, creates a backup, creates a fresh
@@ -91,7 +91,7 @@ Environment overrides are available when needed:
 HNET_UNIT=/etc/systemd/system/hnet2mqtt.service \
 HNET_SERVICE=hnet2mqtt.service \
 HNET_INSTALL_ROOT="$HOME" \
-./tools/install_release.sh dist/hnet2mqtt-v0.5.6.tar.gz
+./tools/install_release.sh dist/hnet2mqtt-v0.5.7.tar.gz
 ```
 
 ## Release discipline

@@ -33,7 +33,8 @@ Validated mappings from synchronized controller screenshots and bus captures:
 |---:|---|---|
 | `0x05` | `gas_temperature` | IDU gas temperature |
 | `0x07` | `liquid_temperature` | IDU liquid temperature |
-| `0x08` | `water_out_temperature` | water outlet |
+| `0x06` | `dhw_temperature` | DHW tank temperature (confirmed) |
+| `0x08` | `phex_out_temperature` | PHEX outlet temperature (confirmed) |
 | `0x09` | `water_inlet_temperature` | water inlet |
 | `0x0A` | `thermal_output_0a_raw` | native thermal-output candidate |
 
@@ -66,7 +67,7 @@ Correct 28-byte layout used by the decoder:
 f[9]   outdoor_temperature
 f[11]  evap_gas_temperature
 f[13]  discharge_temperature
-f[15]  idu_liquid_temperature_candidate
+f[15]  field15_raw  # former IDU-liquid candidate withdrawn
 f[17]  compressor_frequency_hz
 f[18]  compressor_current_a
 f[19]  evo_percent
@@ -126,3 +127,8 @@ Freshness is part of the semantic contract. In particular:
 ## 8. Event-driven state after restart
 
 Some features are only observed when an event occurs. Quiet/Night OP90 is the clearest example: after restart their state remains unknown until a new OP90 frame is seen. The decoder intentionally does not treat an old retained value as current.
+
+
+## v0.5.7 note
+
+IDU OP9F `f[20]` and AUX OP6C `f[40]` are the same coarse WATER FLOW quantity. Publish raw as canonical and `raw * 0.1 m3/h` only as `water_flow_m3h_approx`. ODU sparse `0x0F` is raw-only after withdrawal of the linked F2 liquid-temperature label.

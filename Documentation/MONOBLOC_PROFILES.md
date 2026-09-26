@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-v0.5.6 deliberately implements residual-energy profiles for **monobloc** Hi-Therma systems only. Split systems have different physical load boundaries (separate indoor/outdoor electronics, circulator placement, etc.) and require their own measurements before the same estimator can be used safely.
+v0.5.7 deliberately implements residual-energy profiles for **monobloc** Hi-Therma systems only. Split systems have different physical load boundaries (separate indoor/outdoor electronics, circulator placement, etc.) and require their own measurements before the same estimator can be used safely.
 
 The decoder architecture allows explicit parameters so model profiles are a convenience, not a hidden assumption.
 
@@ -24,7 +24,7 @@ Future bus-based model detection should be advisory unless a stable, unique iden
 
 ## 3. AHZ-044HCDS1 reference profile
 
-Current v0.5.6 profile:
+Current v0.5.7 profile:
 
 ```text
 model                    AHZ-044HCDS1
@@ -83,3 +83,8 @@ otherwise corrected-COP estimator stays disabled
 ```
 
 Potential model-identification fields should be accepted only after comparing multiple physical models. Frequency range, temperatures, or other operating behavior are not sufficient identifiers.
+
+
+### v0.5.7 correction
+
+The former `thermal_0a_kw_per_raw=0.05` profile value has been removed. `0x0A` is retained raw only; OP64 supplies native thermal energy for COP.

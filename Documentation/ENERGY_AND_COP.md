@@ -1,4 +1,10 @@
-# Energy and COP model — v0.5.6
+# Energy and COP model — v0.5.7
+
+## v0.5.7 canonical thermal-energy path
+
+OP64 is the canonical native thermal-energy source. `frame[16] * 0.1 kWh` is a quantized interval bucket; `thermal_output_today_from_intervals_kwh` is the sum of those buckets, not a claim to reproduce the controller's hidden full-precision day accumulator.
+
+The former `0x0A * 0.05 kW/raw` instantaneous thermal-power model and the daily/COP values derived from it are withdrawn. The historical correlation remains useful reverse-engineering evidence but is no longer a runtime engineering conversion. Candidate COP now uses OP64 thermal energy with OP94/corrected electrical candidates.
 
 ## 1. Why the project has two electrical-energy views
 
@@ -129,18 +135,17 @@ Daily corrected electrical energy:
 E_corrected = E_OP94 + E_circulation + E_standby + E_fan
 ```
 
-Current AHZ-044 profile:
+Current AHZ-044 residual profile:
 
 ```text
-thermal_0a_kw_per_raw = 0.05
-standby_w             = 8
-circulation_w         = 99
-fan_fallback_w        = 82
+standby_w      = 8
+circulation_w  = 99
+fan_fallback_w = 82
 ```
 
-All four can be overridden in YAML.
+These three residual values can be overridden in YAML. The former `thermal_0a_kw_per_raw` setting is withdrawn in v0.5.7.
 
-## 8. Reference-day reconstruction
+## 8. Historical v0.5.5 reference-day reconstruction (not a current runtime mapping)
 
 For the 2026-09-19 **complete raw day**, the reconstructed values are approximately:
 
@@ -161,7 +166,7 @@ The electrical model is now supported by an independent next-day external-meter 
 
 ## 9. COP publications
 
-v0.5.6 retains the two historical `0x0A`-based COP candidates for continuity and adds two preferred native-thermal views:
+v0.5.7 publishes only the native-thermal COP views:
 
 ```text
 cop_native_op94_candidate = E_OP64_Output / E_OP94
@@ -184,7 +189,6 @@ unit:
 energy:
   candidate_cop:
     enabled: true
-    thermal_0a_kw_per_raw: auto
     standby_w: auto
     circulation_w: auto
     fan_fallback_w: auto

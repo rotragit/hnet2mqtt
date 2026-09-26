@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7
+
+- Cross-installation IDU/DHW/PHEX/flow corrections.
+- Withdraw 0x0A instantaneous-power and ODU F2 liquid candidates.
+- Explicit OP64 daily-from-intervals naming and OP64-based COP.
+
 ## 0.5.6
 
 - Decode System Controller OP64 native Energy Data Output buckets with controller-local timestamp and confirmed `0.1 kWh/raw` scale.

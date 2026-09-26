@@ -184,7 +184,7 @@ telemetry:
 
 # AUX OP6C f[40] is a WATER FLOW-related raw byte, but controlled comparison
 # with the wired controller disproved the old direct-L/min interpretation.
-# raw*0.1 m3/h is retained only as an explicitly-candidate engineering scale.
+# raw*0.1 m3/h is retained only as a coarse approximate/quantized engineering scale.
 #
 # Thermal integration is OFF by default in v0.5.2: the decoded IDU inlet/outlet
 # temperatures are too sparse (~hourly on the reference unit) for credible
@@ -194,7 +194,7 @@ energy:
   enabled: true
   aux_flow_scale_m3h_per_raw: 0.1
 
-  # v0.5.6 native OP64 Energy Data -> Output buckets. The decoder persists
+  # v0.5.7 native OP64 Energy Data -> Output buckets. The decoder persists
   # controller-dated bucket identities so retransmissions/restarts are not
   # double-counted. Controlled validation establishes 0.1 kWh/raw.
   native_output:
@@ -202,13 +202,11 @@ energy:
     persist_state: true
     persist_interval_seconds: 60
 
-  # v0.5.5+ native/event-driven candidate COP estimator. Explicit numeric values
-  # override the selected monobloc profile. With unit.model=AHZ-044HCDS1 the
-  # profile supplies 0x0A scale=0.05 kW/raw, 8 W standby, 99 W circulation-only
-  # whole-unit residual and 82 W outdoor-fan fallback. All remain candidates.
+  # Candidate electrical/residual estimator used with native OP64 thermal energy.
+  # With unit.model=AHZ-044HCDS1 the profile supplies 8 W standby, 99 W
+  # circulation-only whole-unit residual and 82 W outdoor-fan fallback.
   candidate_cop:
     enabled: false
-    thermal_0a_kw_per_raw: auto
     standby_w: auto
     circulation_w: auto
     fan_fallback_w: auto

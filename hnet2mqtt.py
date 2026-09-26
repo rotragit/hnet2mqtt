@@ -22,6 +22,7 @@ Focus of v0.4:
 - v0.5.4 controller date/time decode, OP90 Quiet/Night observation, Auto Heat/ECO state, and stronger self-origin filtering
 - v0.5.5 sparse IDU/ODU parameter events, corrected AUX flow semantics, native 0x0A thermal-output candidate, and model-aware residual electrical/COP estimation
 - v0.5.6 native OP64 Output-energy buckets (0.1 kWh/raw), persistent daily thermal totals, and OP64-based COP
+- v0.5.7 cross-installation telemetry corrections, confirmed DHW/PHEX/flow semantics, and withdrawal of 0x0A/F2 liquid candidates
 
 The bridge is expected to run H_SERIES firmware and expose raw bus traffic on
 P1P2/R/P1P2MQTT/bridge0 and writes on P1P2/W.
@@ -47,7 +48,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import yaml
 import paho.mqtt.client as mqtt
 
-VERSION = "0.5.6"
+VERSION = "0.5.7"
 
 HEX_LINE_RE = re.compile(r":\s*([0-9A-Fa-f]+)\s*$")
 ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
@@ -92,7 +93,7 @@ CYCLE_ENABLE_POOL = 0x08
 
 # Candidate monobloc energy profiles. These are engineering aids, not protocol
 # truths. Explicit config values always override profile values. Split systems
-# are intentionally out of scope for v0.5.6.
+# are intentionally out of scope for model-specific residual-load profiles.
 MONOBLOC_PROFILES: Dict[str, Dict[str, Any]] = {
     "AHZ-044HCDS1": {
         "fan_model": "ZWB278D04A",
@@ -104,8 +105,6 @@ MONOBLOC_PROFILES: Dict[str, Dict[str, Any]] = {
         "standby_w": 8.0,
         "circulation_w": 99.0,
         "fan_fallback_w": 82.0,
-        # 2026-09-19: integral(raw_0A * 0.05 kW) ~= native Output Total(Day).
-        "thermal_0a_kw_per_raw": 0.05,
     },
 }
 
@@ -135,7 +134,7 @@ TELEMETRY_FIELDS = {
         "water_setpoint_heat", "field30_raw", "field31_raw", "water_setpoint_cool",
         "field33_raw", "field34_raw", "dhw_temperature", "field36_raw", "field37_raw",
         "wp1_pwm_command_percent", "field39_raw",
-        "water_flow_raw", "water_flow_m3h_candidate", "unknown1", "unknown2",
+        "water_flow_raw", "water_flow_m3h_approx", "unknown1", "unknown2",
         "unknown3", "field44_raw", "field45_raw", "field46_raw",
         *(f"cycle{cycle}_room{room}_{suffix}" for cycle in (1, 2) for room in range(1, 5)
           for suffix in ("temperature", "setpoint")),
@@ -144,21 +143,21 @@ TELEMETRY_FIELDS = {
         "message_type_raw", "water_out_temperature_candidate", "water_setpoint_heat",
         "field12_raw", "field13_raw", "water_setpoint_cool", "field15_raw",
         "ambient_temperature_candidate", "field17_raw", "requested_pump_pwm_raw",
-        "field19_raw", "water_flow_raw", "cycle_state_raw", "field29_raw", "field30_raw",
+        "field19_raw", "water_flow_raw", "water_flow_m3h_approx", "cycle_state_raw", "field29_raw", "field30_raw",
         "idu_mode_raw", "idu_configuration_raw", "water_setpoint",
         "gas_temperature_candidate", "field14_raw", "liquid_temperature_candidate",
         "phex_out_temperature_candidate", "water_inlet_temperature_candidate",
-        "gas_temperature", "liquid_temperature", "water_out_temperature", "water_inlet_temperature",
-        "thermal_output_0a_raw", "thermal_power_0a_candidate_kw",
+        "gas_temperature", "liquid_temperature", "dhw_temperature", "phex_out_temperature", "water_inlet_temperature",
+        "active_water_target", "thermal_output_0a_raw",
         *(f"event_param_{i:02X}_raw" for i in range(256)),
         *(f"field{i}_raw" for i in range(18, 27)),
     },
     "odu": {
         "message_type_raw", "subtype_raw", "outdoor_temperature",
         "evap_gas_temperature", "discharge_temperature",
-        "idu_liquid_temperature_candidate", "compressor_frequency_hz",
+        "compressor_frequency_hz",
         "compressor_current_a", "evo_percent",
-        "odu_event_idu_liquid_temperature_candidate", "odu_event_compressor_frequency_hz",
+        "odu_event_param_0F_raw", "odu_event_compressor_frequency_hz",
         *(f"event_param_{i:02X}_raw" for i in range(256)),
         *(f"field{i}_raw" for i in range(20, 27)),
         *(f"field{i}_raw" for i in range(28, 35)),
@@ -182,16 +181,15 @@ ENERGY_FIELDS = {
     "pool_thermal_energy_today_candidate_kwh", "unknown_thermal_energy_today_candidate_kwh",
     "electrical_energy_interval_candidate_wh", "electrical_power_avg_candidate_w",
     "electrical_bucket_datetime", "op94_candidate_valid", "daily_json",
-    "thermal_power_0a_candidate_kw", "thermal_energy_0a_today_candidate_kwh",
     "electrical_energy_op94_today_candidate_kwh",
     "electrical_energy_circulation_today_estimate_kwh",
     "electrical_energy_standby_today_estimate_kwh",
     "electrical_energy_fan_today_estimate_kwh",
     "electrical_energy_corrected_today_candidate_kwh",
     "residual_electrical_power_estimate_w", "fan_power_estimate_w",
-    "cop_op94_candidate", "cop_corrected_candidate", "candidate_energy_json",
+    "candidate_energy_json",
     "thermal_output_interval_raw", "thermal_output_interval_kwh",
-    "thermal_output_bucket_datetime", "thermal_output_today_kwh",
+    "thermal_output_bucket_datetime", "thermal_output_today_from_intervals_kwh",
     "thermal_output_native_json", "cop_native_op94_candidate",
     "cop_native_corrected_candidate",
 }
@@ -784,8 +782,10 @@ class ProtocolEngine:
         self._load_candidate_energy_state()
 
         # v0.5.6 native OP64 Output-energy buckets. Controlled 2026-09-21
-        # evidence shows a ~30-minute cadence and frame[16] * 0.1 kWh summing
-        # exactly to the wired-controller Energy Data -> Output(Day) total.
+        # evidence shows a ~30-minute cadence and frame[16] * 0.1 kWh as a
+        # quantized interval Output value. Multi-day validation shows the sum of
+        # transmitted buckets can differ by a few tenths from the controller
+        # daily total because the controller appears to retain finer precision.
         # Persist bucket identity as well as totals so retransmissions and daemon
         # restarts cannot double-count a native bucket.
         self.native_output_state: Dict[str, Any] = {"version": 1, "days": {}}
@@ -1377,7 +1377,7 @@ class ProtocolEngine:
         # Native Energy Data Output bucket observed on the System Controller:
         #   SRC 00 22 01 01 01 00 64 <packed datetime> ... <raw@16> ... CRC
         # 34-byte frames recur at about 30-minute cadence. Controlled 2026-09-21
-        # validation established frame[16] * 0.1 kWh as the Output-energy bucket.
+        # validation established frame[16] * 0.1 kWh as the quantized Output-energy bucket.
         return len(f) == 34 and f[1] == 0x00 and f[3:8] == [0x01, 0x01, 0x01, 0x00, 0x64]
 
     @staticmethod
@@ -1388,7 +1388,7 @@ class ProtocolEngine:
     def _is_idu_parameter_events(f: List[int]) -> bool:
         # Sparse/event-driven IDU updates observed on 0x19. Payload is a plain
         # sequence of (parameter_id,value) byte pairs, e.g. 05=gas, 07=liquid,
-        # 08=water outlet, 09=water inlet, 0A=native thermal-output candidate.
+        # 06=DHW tank, 08=PHEX outlet, 09=water inlet, 0A=unknown output-related raw.
         if len(f) < 10 or f[1] != 0x00 or f[3:7] != [0x01, 0x01, 0x01, 0x00]:
             return False
         payload_len = len(f[7:-1])
@@ -1397,7 +1397,7 @@ class ProtocolEngine:
     @staticmethod
     def _is_odu_parameter_events(f: List[int]) -> bool:
         # Sparse ODU parameter/value events observed as short 0x23 frames.
-        # 0x11 tracks compressor frequency; 0x0F tracks the F2 liquid-temp field.
+        # 0x11 tracks compressor frequency. 0x0F remains raw: the former F2/IDU-liquid label was disproved cross-installation.
         if len(f) != 10 or f[1] != 0x00 or f[3:6] != [0x01, 0x00, 0x01] or f[6] not in (0x01, 0xFF):
             return False
         return True
@@ -1704,13 +1704,13 @@ class ProtocolEngine:
             # SPEED and f[40] as WATER FLOW. Controlled 2026-09-18 comparison
             # with the wired controller proved f[40] is NOT literal L/min:
             # raw 14 covered displayed ~1.391..1.410 m3/h. Keep the wire value
-            # canonical and expose raw*0.1 m3/h only as an explicit candidate.
+            # canonical and expose raw*0.1 m3/h only as a coarse approximate/quantized value.
             # f[38] is the EC WP1 PWM input/command: ~5 means max-speed end,
             # 100 means standby; it is not literal pump-speed percent.
             "wp1_pwm_command_percent": f[38],
             "field39_raw": f[39],
             "water_flow_raw": f[40],
-            "water_flow_m3h_candidate": round(float(f[40]) * float(self.cfg.get("energy", {}).get("aux_flow_scale_m3h_per_raw", 0.1)), 3),
+            "water_flow_m3h_approx": round(float(f[40]) * float(self.cfg.get("energy", {}).get("aux_flow_scale_m3h_per_raw", 0.1)), 3),
             "unknown1": f[41],
             "unknown2": f[42],
             "unknown3": f[43],
@@ -1747,24 +1747,29 @@ class ProtocolEngine:
         for param_id, value in self._parameter_pairs(f):
             self.idu_event_params[param_id] = value
             d[f"event_param_{param_id:02X}_raw"] = value
-            if param_id == 0x05:
+            if param_id == 0x03:
+                # Cross-installation evidence: active/operational water target
+                # sent by the IDU to the ODU (not necessarily the stored user setpoint).
+                d["active_water_target"] = self._clean_sensor(value)
+            elif param_id == 0x05:
                 d["gas_temperature"] = self._clean_sensor(value)
                 # Compatibility: promote the event stream to the live primary.
                 d["gas_temperature_candidate"] = self._clean_sensor(value)
+            elif param_id == 0x06:
+                d["dhw_temperature"] = self._clean_sensor(value)
             elif param_id == 0x07:
                 d["liquid_temperature"] = self._clean_sensor(value)
                 d["liquid_temperature_candidate"] = self._clean_sensor(value)
             elif param_id == 0x08:
-                d["water_out_temperature"] = self._clean_sensor(value)
-                d["water_out_temperature_candidate"] = self._clean_sensor(value)
+                d["phex_out_temperature"] = self._clean_sensor(value)
+                d["phex_out_temperature_candidate"] = self._clean_sensor(value)
             elif param_id == 0x09:
                 d["water_inlet_temperature"] = self._clean_sensor(value)
                 d["water_inlet_temperature_candidate"] = self._clean_sensor(value)
             elif param_id == 0x0A:
+                # Retain the wire value only. The former universal 0.05 kW/raw
+                # instantaneous-power interpretation is withdrawn in v0.5.7.
                 d["thermal_output_0a_raw"] = value
-                scale = self._candidate_energy_setting("thermal_0a_kw_per_raw")
-                if scale is not None:
-                    d["thermal_power_0a_candidate_kw"] = round(float(value) * scale, 4)
         self._publish_telemetry("idu", d)
         self._publish_candidate_energy(now)
 
@@ -1775,7 +1780,7 @@ class ProtocolEngine:
             self.odu_event_params[param_id] = value
             d[f"event_param_{param_id:02X}_raw"] = value
             if param_id == 0x0F:
-                d["odu_event_idu_liquid_temperature_candidate"] = self._clean_sensor(value)
+                d["odu_event_param_0F_raw"] = value
             elif param_id == 0x11:
                 d["odu_event_compressor_frequency_hz"] = value
                 # The event matches F2 frequency to within ~1 Hz in the long
@@ -1799,6 +1804,7 @@ class ProtocolEngine:
                 "requested_pump_pwm_raw": f[18],
                 "field19_raw": f[19],
                 "water_flow_raw": f[20],
+                "water_flow_m3h_approx": round(float(f[20]) * float(self.cfg.get("energy", {}).get("aux_flow_scale_m3h_per_raw", 0.1)), 3),
                 "cycle_state_raw": f[28],
                 "field29_raw": f[29],
                 "field30_raw": f[30],
@@ -1809,11 +1815,17 @@ class ProtocolEngine:
                 "idu_mode_raw": f[9],
                 "idu_configuration_raw": f[10],
                 "water_setpoint": f[11],
+                "active_water_target": self._clean_sensor(f[11]),
                 "field12_raw": f[12],
+                "gas_temperature": self._clean_sensor(f[13]),
                 "gas_temperature_candidate": self._clean_sensor(f[13]),
+                "dhw_temperature": self._clean_sensor(f[14]),
                 "field14_raw": f[14],
+                "liquid_temperature": self._clean_sensor(f[15]),
                 "liquid_temperature_candidate": self._clean_sensor(f[15]),
+                "phex_out_temperature": self._clean_sensor(f[16]),
                 "phex_out_temperature_candidate": self._clean_sensor(f[16]),
+                "water_inlet_temperature": self._clean_sensor(f[17]),
                 "water_inlet_temperature_candidate": self._clean_sensor(f[17]),
             }
             for i in range(18, 27):
@@ -1827,9 +1839,9 @@ class ProtocolEngine:
 
         The 28-byte and 36-byte F2 forms contain the same known ODU values at
         offsets shifted by eight bytes. These mappings are treated as verified
-        for the AHZ-044/080 Hi-Therma platform. The field labelled by Alessio
-        as IDU LIQUID TEMP is explicitly marked uncertain in his notes and
-        therefore remains a candidate here.
+        for the AHZ-044/080 Hi-Therma platform. Cross-installation synchronized
+        captures disproved the former IDU-liquid interpretation of f[15]/f[23],
+        so that byte is retained only through the generic raw field.
         """
         if len(f) == 36:
             d: Dict[str, Any] = {
@@ -1838,7 +1850,7 @@ class ProtocolEngine:
                 "outdoor_temperature": self._clean_sensor(f[17]),
                 "evap_gas_temperature": self._clean_sensor(f[19]),
                 "discharge_temperature": self._clean_sensor(f[21]),
-                "idu_liquid_temperature_candidate": self._clean_sensor(f[23]),
+                "field23_raw": f[23],
                 "compressor_frequency_hz": f[25],
                 "compressor_current_a": f[26],
                 "evo_percent": f[27],
@@ -1852,7 +1864,7 @@ class ProtocolEngine:
                 "outdoor_temperature": self._clean_sensor(f[9]),
                 "evap_gas_temperature": self._clean_sensor(f[11]),
                 "discharge_temperature": self._clean_sensor(f[13]),
-                "idu_liquid_temperature_candidate": self._clean_sensor(f[15]),
+                "field15_raw": f[15],
                 "compressor_frequency_hz": f[17],
                 "compressor_current_a": f[18],
                 "evo_percent": f[19],
@@ -2226,7 +2238,7 @@ class ProtocolEngine:
             day = self.native_output_active_day or (max(days) if days else self._local_day())
         bucket = days.get(day, {}) if isinstance(days.get(day, {}), dict) else {}
         total = float(bucket.get("total_kwh", 0.0))
-        self.publish(f"{self.prefix}/energy/thermal_output_today_kwh", f"{total:.1f}", force=force)
+        self.publish(f"{self.prefix}/energy/thermal_output_today_from_intervals_kwh", f"{total:.1f}", force=force)
         doc = {"day": day, "current": bucket, "history": days, "scale_kwh_per_raw": 0.1}
         self.publish(f"{self.prefix}/energy/thermal_output_native_json", json.dumps(doc, sort_keys=True), force=True)
         self._publish_candidate_energy(force=force)
@@ -2259,7 +2271,7 @@ class ProtocolEngine:
         ccfg = ecfg.get("candidate_cop", {}) if isinstance(ecfg.get("candidate_cop", {}), dict) else {}
         if not bool(ecfg.get("enabled", True) and ccfg.get("enabled", False)):
             return False
-        required = ("thermal_0a_kw_per_raw", "standby_w", "circulation_w", "fan_fallback_w")
+        required = ("standby_w", "circulation_w", "fan_fallback_w")
         return all(self._candidate_energy_setting(k) is not None for k in required)
 
     def _candidate_energy_state_path(self) -> Path:
@@ -2322,7 +2334,6 @@ class ProtocolEngine:
         day = day or self._candidate_accounting_day()
         days = self.candidate_energy_state.setdefault("days", {})
         bucket = days.setdefault(day, {
-            "thermal_0a_kwh": 0.0,
             "op94_kwh": 0.0,
             "circulation_kwh": 0.0,
             "standby_kwh": 0.0,
@@ -2333,13 +2344,9 @@ class ProtocolEngine:
             days.pop(old_day, None)
         return bucket
 
-    def _candidate_instantaneous_powers(self) -> Tuple[Optional[float], Optional[float], Optional[float], Optional[float]]:
+    def _candidate_instantaneous_powers(self) -> Tuple[Optional[float], Optional[float], Optional[float]]:
         if not self._candidate_energy_enabled():
-            return None, None, None, None
-        thermal_scale = self._candidate_energy_setting("thermal_0a_kw_per_raw")
-        raw_0a = self.idu_event_params.get(0x0A)
-        thermal_kw = None if raw_0a is None or thermal_scale is None else float(raw_0a) * thermal_scale
-
+            return None, None, None
         aux = self.telemetry.get("aux", {})
         flow_raw = aux.get("water_flow_raw")
         circulation_w = self._candidate_energy_setting("circulation_w")
@@ -2361,7 +2368,7 @@ class ProtocolEngine:
             except (TypeError, ValueError):
                 fan_w = 0.0
         residual_w = None if base_w is None else base_w + fan_w
-        return thermal_kw, base_w, fan_w, residual_w
+        return base_w, fan_w, residual_w
 
     def _integrate_candidate_energy(self, now: Optional[float] = None) -> None:
         if not self._candidate_energy_enabled():
@@ -2376,10 +2383,8 @@ class ProtocolEngine:
         self.candidate_energy_last_update_at = now
         if elapsed <= 0 or elapsed > float(self.cfg.get("energy", {}).get("candidate_cop", {}).get("max_integration_gap_seconds", 120)):
             return
-        thermal_kw, base_w, fan_w, _ = self._candidate_instantaneous_powers()
+        base_w, fan_w, _ = self._candidate_instantaneous_powers()
         bucket = self._candidate_day_bucket()
-        if thermal_kw is not None:
-            bucket["thermal_0a_kwh"] = float(bucket.get("thermal_0a_kwh", 0.0)) + thermal_kw * elapsed / 3600.0
         if base_w is not None:
             key = "circulation_kwh" if float(self.telemetry.get("aux", {}).get("water_flow_raw", 0) or 0) > 0 else "standby_kwh"
             bucket[key] = float(bucket.get(key, 0.0)) + base_w * elapsed / 3600000.0
@@ -2398,10 +2403,9 @@ class ProtocolEngine:
     def _publish_candidate_energy(self, now: Optional[float] = None, force: bool = False) -> None:
         if not self._candidate_energy_enabled():
             return
-        thermal_kw, _, fan_w, residual_w = self._candidate_instantaneous_powers()
+        _, fan_w, residual_w = self._candidate_instantaneous_powers()
         accounting_day = self._candidate_accounting_day()
         bucket = self._candidate_day_bucket(accounting_day)
-        thermal = float(bucket.get("thermal_0a_kwh", 0.0))
         op94 = float(bucket.get("op94_kwh", 0.0))
         circulation = float(bucket.get("circulation_kwh", 0.0))
         standby = float(bucket.get("standby_kwh", 0.0))
@@ -2412,8 +2416,6 @@ class ProtocolEngine:
         native_bucket = native_days.get(native_day, {}) if isinstance(native_days, dict) else {}
         native_thermal = float(native_bucket.get("total_kwh", 0.0)) if isinstance(native_bucket, dict) else 0.0
         values: Dict[str, Any] = {
-            "thermal_power_0a_candidate_kw": thermal_kw,
-            "thermal_energy_0a_today_candidate_kwh": thermal,
             "electrical_energy_op94_today_candidate_kwh": op94,
             "electrical_energy_circulation_today_estimate_kwh": circulation,
             "electrical_energy_standby_today_estimate_kwh": standby,
@@ -2421,8 +2423,6 @@ class ProtocolEngine:
             "electrical_energy_corrected_today_candidate_kwh": corrected,
             "residual_electrical_power_estimate_w": residual_w,
             "fan_power_estimate_w": fan_w,
-            "cop_op94_candidate": None if op94 <= 0 else thermal / op94,
-            "cop_corrected_candidate": None if corrected <= 0 else thermal / corrected,
             "cop_native_op94_candidate": None if op94 <= 0 or native_thermal <= 0 else native_thermal / op94,
             "cop_native_corrected_candidate": None if corrected <= 0 or native_thermal <= 0 else native_thermal / corrected,
         }
@@ -2790,7 +2790,7 @@ class ProtocolEngine:
 
         v0.5.5 corrects the former direct-L/min interpretation of AUX f[40].
         The wire field is retained as water_flow_raw; the default engineering
-        candidate is raw*0.1 m3/h, converted here to L/min.
+        approximation is raw*0.1 m3/h, converted here to L/min.
         """
         now = time.monotonic() if now is None else now
         ecfg = self.cfg.get("energy", {})
@@ -2798,13 +2798,13 @@ class ProtocolEngine:
         max_flow = float(ecfg.get("max_flow_lpm", 80))
 
         aux = self.telemetry.get("aux", {})
-        if "water_flow_m3h_candidate" in aux and self._field_fresh("aux", "water_flow_m3h_candidate", now, max_age):
+        if "water_flow_m3h_approx" in aux and self._field_fresh("aux", "water_flow_m3h_approx", now, max_age):
             try:
-                flow_lpm = float(aux["water_flow_m3h_candidate"]) * 1000.0 / 60.0
+                flow_lpm = float(aux["water_flow_m3h_approx"]) * 1000.0 / 60.0
             except (TypeError, ValueError):
                 flow_lpm = -1.0
             if 0.0 <= flow_lpm <= max_flow:
-                return "aux_candidate", flow_lpm
+                return "aux_approx", flow_lpm
 
         idu = self.telemetry.get("idu", {})
         if "water_flow_raw" in idu and self._field_fresh("idu", "water_flow_raw", now, max_age):
@@ -4123,15 +4123,14 @@ class ProtocolEngine:
             ("aux", "dhw_temperature", "DHW temperature", "dhw"),
             ("idu", "ambient_temperature_candidate", "IDU ambient temperature (candidate)", None),
             ("idu", "water_inlet_temperature_candidate", "Water inlet temperature (candidate)", None),
-            ("idu", "water_out_temperature_candidate", "Water outlet temperature (candidate)", None),
+            ("idu", "phex_out_temperature", "PHEX outlet temperature", None),
             ("idu", "water_setpoint", "Active water setpoint", None),
             ("idu", "gas_temperature_candidate", "IDU gas temperature (candidate)", None),
             ("idu", "liquid_temperature_candidate", "IDU liquid temperature (candidate)", None),
-            ("idu", "phex_out_temperature_candidate", "Plate heat exchanger outlet temperature (candidate)", None),
             ("odu", "outdoor_temperature", "Outdoor temperature", None),
             ("odu", "evap_gas_temperature", "Evaporator gas temperature", None),
             ("odu", "discharge_temperature", "Discharge temperature", None),
-            ("odu", "idu_liquid_temperature_candidate", "IDU liquid temperature (candidate)", None),
+
         ]:
             telemetry_entity("sensor", f"{group}_{key}", {
                 "name": name,
@@ -4143,7 +4142,8 @@ class ProtocolEngine:
         for key, name in [
             ("gas_temperature", "IDU gas temperature"),
             ("liquid_temperature", "IDU liquid temperature"),
-            ("water_out_temperature", "Water outlet temperature"),
+            ("dhw_temperature", "DHW temperature"),
+            ("phex_out_temperature", "PHEX outlet temperature"),
             ("water_inlet_temperature", "Water inlet temperature"),
         ]:
             telemetry_entity("sensor", f"idu_{key}", {
@@ -4153,6 +4153,13 @@ class ProtocolEngine:
                 "device_class": "temperature",
                 "state_class": "measurement",
             }, "idu", key)
+        telemetry_entity("sensor", "idu_active_water_target", {
+            "name": "Active water target",
+            "state_topic": f"{self.prefix}/telemetry/idu/active_water_target",
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "state_class": "measurement",
+        }, "idu", "active_water_target")
         telemetry_entity("sensor", "idu_thermal_output_0a_raw", {
             "name": "IDU thermal output 0x0A raw",
             "state_topic": f"{self.prefix}/telemetry/idu/thermal_output_0a_raw",
@@ -4165,13 +4172,13 @@ class ProtocolEngine:
             "state_topic": f"{self.prefix}/telemetry/aux/water_flow_raw",
             "entity_category": "diagnostic",
         }, "aux", "water_flow_raw")
-        telemetry_entity("sensor", "aux_water_flow_m3h_candidate", {
-            "name": "Water flow candidate",
-            "state_topic": f"{self.prefix}/telemetry/aux/water_flow_m3h_candidate",
+        telemetry_entity("sensor", "aux_water_flow_m3h_approx", {
+            "name": "Water flow approximate",
+            "state_topic": f"{self.prefix}/telemetry/aux/water_flow_m3h_approx",
             "unit_of_measurement": "m³/h",
             "state_class": "measurement",
             "entity_category": "diagnostic",
-        }, "aux", "water_flow_m3h_candidate")
+        }, "aux", "water_flow_m3h_approx")
         tombstone("sensor", "aux_water_flow_l_min")
         telemetry_entity("sensor", "aux_wp1_pwm_command_percent", {
             "name": "WP1 PWM command",
@@ -4193,6 +4200,13 @@ class ProtocolEngine:
                 "state_topic": f"{self.prefix}/telemetry/{group}/{key}",
                 "entity_category": "diagnostic",
             }, group, key)
+        telemetry_entity("sensor", "idu_water_flow_m3h_approx", {
+            "name": "IDU water flow approximate",
+            "state_topic": f"{self.prefix}/telemetry/idu/water_flow_m3h_approx",
+            "unit_of_measurement": "m³/h",
+            "state_class": "measurement",
+            "entity_category": "diagnostic",
+        }, "idu", "water_flow_m3h_approx")
 
         # Canonical ODU F2 fields. Alessio's public layout is authoritative for
         # this Hi-Therma platform; old v0.5.0 candidate entities are tombstoned
@@ -4304,7 +4318,7 @@ class ProtocolEngine:
 
         # The old energy/flow_candidate_* entities remain withdrawn. AUX OP6C
         # now publishes the wire value as water_flow_raw plus an explicitly
-        # candidate engineering conversion.
+        # approximate/quantized engineering conversion.
         tombstone("sensor", "energy_flow_candidate_l_min")
         tombstone("sensor", "energy_flow_source_candidate")
         tombstone("binary_sensor", "flow_candidate_fresh")
@@ -4312,7 +4326,7 @@ class ProtocolEngine:
         for key, name, unit, device_class, state_class, diagnostic in [
             ("thermal_output_interval_raw", "Native Output bucket raw", None, None, "measurement", True),
             ("thermal_output_interval_kwh", "Native thermal Output interval", "kWh", None, None, True),
-            ("thermal_output_today_kwh", "Native thermal Output today", "kWh", "energy", "total_increasing", False),
+            ("thermal_output_today_from_intervals_kwh", "Native thermal Output today from intervals", "kWh", "energy", "total_increasing", False),
         ]:
             cfg = {"name": name, "state_topic": f"{self.prefix}/energy/{key}"}
             if diagnostic:
@@ -4330,10 +4344,22 @@ class ProtocolEngine:
             "entity_category": "diagnostic",
         })
 
+        # v0.5.7 semantic cleanup: old names implied stronger precision or a
+        # disproved instantaneous-power mapping. Keep them tombstoned.
+        for old_object in (
+            "energy_thermal_output_today_kwh",
+            "energy_thermal_power_0a_candidate_kw",
+            "energy_thermal_energy_0a_today_candidate_kwh",
+            "energy_cop_op94_candidate",
+            "energy_cop_corrected_candidate",
+            "odu_idu_liquid_temperature_candidate",
+            "odu_odu_event_idu_liquid_temperature_candidate",
+            "idu_water_out_temperature",
+        ):
+            tombstone("sensor", old_object)
+
         candidate_enabled = self._candidate_energy_enabled()
         candidate_entities = [
-            ("thermal_power_0a_candidate_kw", "Native thermal power 0x0A candidate", "kW", "power", "measurement"),
-            ("thermal_energy_0a_today_candidate_kwh", "Native thermal energy today candidate", "kWh", "energy", "total_increasing"),
             ("electrical_energy_op94_today_candidate_kwh", "OP94 electrical energy today candidate", "kWh", "energy", "total_increasing"),
             ("electrical_energy_circulation_today_estimate_kwh", "Circulation electrical energy today estimate", "kWh", "energy", "total_increasing"),
             ("electrical_energy_standby_today_estimate_kwh", "Standby electrical energy today estimate", "kWh", "energy", "total_increasing"),
@@ -4341,8 +4367,6 @@ class ProtocolEngine:
             ("electrical_energy_corrected_today_candidate_kwh", "Corrected electrical energy today candidate", "kWh", "energy", "total_increasing"),
             ("residual_electrical_power_estimate_w", "Residual electrical power estimate", "W", "power", "measurement"),
             ("fan_power_estimate_w", "Outdoor fan power estimate", "W", "power", "measurement"),
-            ("cop_op94_candidate", "COP using OP94 candidate", None, None, "measurement"),
-            ("cop_corrected_candidate", "Corrected COP candidate", None, None, "measurement"),
             ("cop_native_op94_candidate", "COP using native Output and OP94 candidate", None, None, "measurement"),
             ("cop_native_corrected_candidate", "COP using native Output and corrected electrical candidate", None, None, "measurement"),
         ]
