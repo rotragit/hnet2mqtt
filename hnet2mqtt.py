@@ -128,6 +128,8 @@ TELEMETRY_FIELDS = {
     "system": {
         "last_opcode_raw", "last_frame_length", "op60_payload_hex",
         "op60_seen_count", "op65_payload_hex", "op65_seen_count",
+        "op66_payload_hex", "op66_seen_count", "otc_mode_raw",
+        *(f"otc_c{c}_{k}" for c in (1, 2) for k in ("low_ambient", "high_ambient", "water_at_low", "water_at_high")),
     },
     "aux": {
         "water_temperature", "tow2_temperature_candidate", "tow3_temperature_candidate",
@@ -1338,9 +1340,11 @@ class ProtocolEngine:
         # OP60 (43 bytes) and OP65 (41 bytes) are System Controller profile
         # frames. Keep the header match permissive enough for other DSW address
         # values while requiring the known opcodes and structural lengths.
-        if len(f) not in (41, 43) or f[1] != 0x00 or f[6] != 0x00:
+        # OP66 (48 bytes, sub-op 0x00 0x3E) carries the OTC/heating-curve settings.
+        if len(f) not in (41, 43, 48) or f[1] != 0x00 or f[6] != 0x00:
             return False
-        return (f[7] == 0x60 and len(f) == 43 and f[8] == 0x3E) or (f[7] == 0x65 and len(f) == 41)
+        return ((f[7] == 0x60 and len(f) == 43 and f[8] == 0x3E) or (f[7] == 0x65 and len(f) == 41)
+                or (f[7] == 0x66 and len(f) == 48 and f[8] == 0x00 and f[9] == 0x3E))
 
     @staticmethod
     def _is_aux_status(f: List[int]) -> bool:
@@ -1414,6 +1418,18 @@ class ProtocolEngine:
         now = time.monotonic()
         if touch_group_freshness and group in self.telemetry_last_seen_at:
             self.telemetry_last_seen_at[group] = now
+            if (
+                group in ("idu", "odu")
+                and not self.state_synchronized
+                and bool(self.mqtt_cfg.get("online_without_system_status", False))
+                and not getattr(self, "_passive_online_published", False)
+            ):
+                # Passive installations without a Hi-Mit never see OP61, so the
+                # global availability would stay "syncing" although IDU/ODU
+                # telemetry is live. Per-group *_telemetry_fresh still gates entities.
+                self._passive_online_published = True
+                self.publish(f"{self.prefix}/availability", "online", retain=True, force=True)
+                self.log.info("Availability online from %s telemetry (online_without_system_status)", group)
         bucket = self.telemetry.setdefault(group, {})
         newly_valid = any(value is not None and bucket.get(key) is None for key, value in changed.items())
         bucket.update(changed)
@@ -1445,7 +1461,14 @@ class ProtocolEngine:
     def _telemetry_freshness_seconds(self, group: str) -> float:
         defaults = {"system": 3900.0, "aux": 60.0, "idu": 3900.0, "odu": 180.0, "odu_controller": 1800.0}
         configured = self.cfg.get("telemetry", {}).get("freshness_seconds", {})
-        return max(1.0, float(configured.get(group, defaults.get(group, 300.0))))
+        seconds = max(1.0, float(configured.get(group, defaults.get(group, 300.0))))
+        if group == "aux":
+            # A slower AUX poll than the freshness window makes every AUX entity
+            # flap unavailable between polls. Keep at least 2.5 poll intervals.
+            virtual = self.cfg.get("virtual_remote", {})
+            if bool(virtual.get("aux_poll_enabled", False)):
+                seconds = max(seconds, 2.5 * max(5.0, float(virtual.get("aux_poll_interval", 12.0))))
+        return seconds
 
     def _publish_telemetry_freshness(self, now: Optional[float] = None, force: bool = False) -> None:
         now = time.monotonic() if now is None else now
@@ -1546,10 +1569,30 @@ class ProtocolEngine:
             self._decode_controller_configuration_op60(f, source=source)
         elif op == 0x65:
             self._decode_controller_limits_op65(f, source=source)
+        elif op == 0x66:
+            self._decode_otc_op66(f)
 
-        if persist and op in (0x60, 0x65):
+        if persist and op in (0x60, 0x65, 0x66):
             self.controller_profile_frames[f"op{op:02x}"] = frame_hex(f)
             self._persist_controller_profile_cache()
+
+    def _decode_otc_op66(self, f: List[int]) -> None:
+        # OP66 layout confirmed on a Hi-Therma Split (AHM-080HCDSAA) by comparing the
+        # wired controller's Space Heating > Cycle 1 OTC Point screen (2026-12-12):
+        #   frame[11] = regulation-mode byte (0x41 with OTC Point; semantics candidate)
+        #   frame[12]/[13] = Cycle 1 low/high ambient (signed degC)
+        #   frame[14]/[15] = Cycle 1 water temperature at low/high ambient (degC)
+        #   frame[16..19] = same for Cycle 2 (factory values -20/20 -> 44/25 observed)
+        if len(f) != 48 or f[7] != 0x66:
+            return
+        s8 = lambda v: int(v) - 256 if int(v) > 127 else int(v)
+        self._publish_telemetry("system", {
+            "otc_mode_raw": int(f[11]),
+            "otc_c1_low_ambient": s8(f[12]), "otc_c1_high_ambient": s8(f[13]),
+            "otc_c1_water_at_low": int(f[14]), "otc_c1_water_at_high": int(f[15]),
+            "otc_c2_low_ambient": s8(f[16]), "otc_c2_high_ambient": s8(f[17]),
+            "otc_c2_water_at_low": int(f[18]), "otc_c2_water_at_high": int(f[19]),
+        })
 
     def _decode_controller_configuration_op60(self, f: List[int], source: str = "bus") -> None:
         # OP60 layout established by differential captures from Alessio Valeri:
@@ -2331,7 +2374,7 @@ class ProtocolEngine:
             data = json.loads(path.read_text(encoding="utf-8"))
             frames = data.get("frames", {}) if isinstance(data, dict) else {}
             loaded = []
-            for key, expected_op in (("op60", 0x60), ("op65", 0x65)):
+            for key, expected_op in (("op60", 0x60), ("op65", 0x65), ("op66", 0x66)):
                 raw = frames.get(key)
                 if not raw:
                     continue
@@ -4002,6 +4045,23 @@ class ProtocolEngine:
             "entity_category": "diagnostic",
         }, "aux", "water_flow_m3h_candidate")
         tombstone("sensor", "aux_water_flow_l_min")
+        # AUX f[29] is the effective heating water target (OTC curve plus room
+        # compensation): with compensation factor 4 it was observed jumping from
+        # 42 to 50 degC at every thermostat demand on a Hi-Therma Split.
+        telemetry_entity("sensor", "aux_water_setpoint_heat", {
+            "name": "Effective water setpoint heat",
+            "state_topic": f"{self.prefix}/telemetry/aux/water_setpoint_heat",
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "state_class": "measurement",
+        }, "aux", "water_setpoint_heat")
+        telemetry_entity("sensor", "aux_tow3_temperature_candidate", {
+            "name": "Tow3 temperature (candidate)",
+            "state_topic": f"{self.prefix}/telemetry/aux/tow3_temperature_candidate",
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "state_class": "measurement",
+        }, "aux", "tow3_temperature_candidate")
         telemetry_entity("sensor", "aux_wp1_pwm_command_percent", {
             "name": "WP1 PWM command",
             "state_topic": f"{self.prefix}/telemetry/aux/wp1_pwm_command_percent",
@@ -4009,6 +4069,19 @@ class ProtocolEngine:
             "state_class": "measurement",
             "entity_category": "diagnostic",
         }, "aux", "wp1_pwm_command_percent")
+        for c in (1, 2):
+            for k, label in (("low_ambient", "OTC low ambient"), ("high_ambient", "OTC high ambient"),
+                             ("water_at_low", "OTC water at low ambient"), ("water_at_high", "OTC water at high ambient")):
+                # Configuration values: gated by global availability only (like the
+                # OP60/OP65 profile), because OP66 is sent rarely (state changes).
+                entity("sensor", f"system_otc_c{c}_{k}", {
+                    "name": f"Cycle {c} {label}",
+                    "state_topic": f"{self.prefix}/telemetry/system/otc_c{c}_{k}",
+                    "unit_of_measurement": "°C",
+                    "device_class": "temperature",
+                    "entity_category": "diagnostic",
+                    "enabled_by_default": c == 1,
+                }, service=f"cycle{c}")
 
         # v0.5.1 AUX compatibility aliases are removed in 0.5.2: Alessio's
         # canonical WATER FLOW and WP1 PWM-command names are now established.

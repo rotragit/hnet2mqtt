@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Decode System Controller OP66 heating-curve (OTC) settings for Cycle 1/2 and publish them as `telemetry/system/otc_*` plus diagnostic HA sensors (Cycle 2 disabled by default). OP66 frames are cached with the OP60/OP65 profile.
+- Discover the effective AUX heating water target (`aux_water_setpoint_heat`, byte 29) and the Tow3 candidate (byte 12) in Home Assistant.
+- Keep the AUX freshness window at least 2.5x `aux_poll_interval` when AUX polling is enabled, so slower polls do not make AUX entities flap unavailable.
+- Optional `mqtt.online_without_system_status` (default false): passive installations without a Hi-Mit set global availability online on live IDU/ODU telemetry instead of waiting for an OP61 that never arrives.
+
 ## 0.5.5
 
 - Add a consolidated `Documentation/` tree covering project history, current protocol mappings, control/transport safety, telemetry/events, energy/COP, monobloc profiles, reverse-engineering method, open questions, release traceability and validation artifacts. Documentation updates are now part of the release checklist.

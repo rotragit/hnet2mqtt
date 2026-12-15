@@ -11,6 +11,9 @@ mqtt:
   qos: 0
   retain: true
   clear_volatile_retained_on_connect: true
+  # Passive installation without a Hi-Mit: set true so global availability goes online
+  # on live IDU/ODU telemetry instead of waiting for an OP61 status that never comes.
+  online_without_system_status: false
 
 # Explicit values here win over auto-learning. Leave as "auto" normally.
 addresses:
