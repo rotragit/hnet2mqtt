@@ -33,6 +33,43 @@ Validated local rules on the reference installation:
 
 These are installation-tested rules, not claimed universal H-NET addressing rules.
 
+### 2.1 Retransmission storm when the local ACK is missing (Hi-Therma Split, 2026-12)
+
+On a second installation (Hi-Therma Split 8 kW, no Hi-Mit) a single manual `29 00 09 CA A0 01 01 61` status request
+was sent with the firmware ACK enabled (`L5`), and the bridge was set back to `L0` straight after the reply chain.
+The System Controller then kept retransmitting unacknowledged frames at about 9 to 11 frames per second:
+
+- 2026-12-12 21:39 to 22:15: OP61, then OP63, then OP66 (36 minutes);
+- after one quiet interval it restarted at the next state change (start of a heating run) and ran from
+  2026-12-12 22:39 to 2026-12-13 09:14 (about 640 frames per minute, OP63 and OP66).
+
+Heat-pump operation was not affected (hourly runs, no alarm on the controller), but the bus was busy for hours and the
+capture grew to about 1 GB per day. Re-enabling `L5` stopped it within one frame: the pending frames received `29 06`
+and the bus went quiet. Interpretation: once 0x29 has been used, the System Controller treats it as a registered
+remote and pushes state changes to it; without a prompt ACK it retransmits forever. Practical rules:
+
+- after any request as 0x29 or 0x2F, keep the firmware ACK enabled permanently (do not return to `L0`);
+- do not send probes before the firmware ACK has been seen working;
+- a power cycle of the indoor unit probably clears the registration, but this has not been tested.
+
+### 2.2 ACK latency tuning: P1P2Monitor `X` (allowed pause between bytes)
+
+On the Split installation the local ACK appeared at 5 ms after the last data byte (bridge timestamp) and 20 to 31% of
+the 0x49/0x79 data frames were retransmitted at least once, with occasional read errors on the colliding retries.
+In the P1P2MQTT library a received packet is only handed to P1P2Monitor after a pause of `ALLOW_PAUSE_BETWEEN_BYTES`
+bit times (20 for H_SERIES, chosen for H-link2 devices that pause between bytes). This end-of-packet detection is the
+largest part of the delay. It can be changed at runtime with the P1P2Monitor command `X<n>` (stored in EEPROM):
+
+| `X` | data frames | retransmitted | local ACK | IDU/ODU frame errors | fragmented frames |
+|---|---|---|---|---|---|
+| 20 (default) | 36 | 11 (31%) | 5 ms (32x), 4 ms (4x) | 0 | 0 |
+| 12 | 19 | 0 (0%) | 4 ms (19x) | 0 | 0 |
+| 8 | 16 | 0 (0%) | 4 ms (12x), 3 ms (4x) | 0 | 0 |
+
+15 minutes per setting, hnet2mqtt as virtual Hi-Mit with AUX polling every 60 s. The installation runs at `X12`
+since 2026-12-13 with no retransmissions (447 AUX replies for 447 requests in one day). Too low a value would split
+packets; check for XOR errors and fragments on IDU/ODU frames when lowering it.
+
 ## 3. Bridge echoes and self-origin tracking
 
 P1P2MQTT reports locally written frames back on the raw RX topic. A capture found local echoes delayed by more than five seconds. Consequently, simple “ignore the next matching frame” logic is insufficient.

@@ -32,7 +32,7 @@ Validated mappings from synchronized controller screenshots and bus captures:
 |---:|---|---|
 | `0x05` | `gas_temperature` | IDU gas temperature |
 | `0x07` | `liquid_temperature` | IDU liquid temperature |
-| `0x08` | `water_out_temperature` | water outlet |
+| `0x08` | `water_out_temperature` | water outlet; on a Hi-Therma Split this equals the controller's *Water Outlet PHEX Temperature* (see `SPLIT_HITHERMA.md`) |
 | `0x09` | `water_inlet_temperature` | water inlet |
 | `0x0A` | `thermal_output_0a_raw` | native thermal-output candidate |
 
