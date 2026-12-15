@@ -145,8 +145,8 @@ Known fields on reference frames:
 - byte 35 — DHW temperature: CONFIRMED.
 - byte 38 — EC WP1 input PWM command: CONFIRMED field meaning from public mapping/documentation.
 - byte 40 — WATER FLOW-related raw field: CONFIRMED relation; physical scaling unresolved.
-- byte 12 — Tow3 (auxiliary sensor 1 configured as Two3): CANDIDATE, matched the wired controller (39/39, 43/43 degC) on a Hi-Therma Split.
-- byte 29 — effective heating water target: CONFIRMED on a Hi-Therma Split. Equals the OTC-curve value at rest
+- byte 12: Tow3 (auxiliary sensor 1 configured as Two3): CANDIDATE, matched the wired controller (39/39, 43/43 degC) on a Hi-Therma Split.
+- byte 29: effective heating water target: CONFIRMED on a Hi-Therma Split. Equals the OTC-curve value at rest
   (e.g. 42 degC at 10 degC outdoor on a 0/20 -> 50/34 curve) and rises with room temperature compensation during
   thermostat demand (42 -> 50 degC with compensation factor 4; stays 42 with compensation OFF). OP61 parameter 3
   (`cycle1_setpoint`) stayed 40 throughout: under OTC it is the stored fixed-mode value, not the active target.
