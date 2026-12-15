@@ -80,6 +80,7 @@ Multiple physical models are required before claiming a universal mapping.
 After identifying exact component tables and collecting independent measurements, add other Hisense monobloc models. Keep explicit YAML override support.
 
 Split systems are intentionally out of scope until their load boundaries are measured separately.
+First measurements from a Hi-Therma Split 8 kW (indoor-unit power per pump speed, flow scaling, field comparison with the wired controller) are collected in `SPLIT_HITHERMA.md`.
 
 ## 8. DHW Boost
 
