@@ -221,6 +221,42 @@ def main():
     c1_lim = e._effective_control_limit("cycle1_setpoint")
     check(c1_lim and c1_lim["min"] == 20 and c1_lim["max"] == 55, "learned C1 HEAT control limits")
 
+    # OP66 heating-curve (OTC) settings, Hi-Therma Split capture 2026-12-12:
+    # Cycle 1 OTC Point 0/20 degC -> 50/34 degC; Cycle 2 factory -20/20 -> 44/25.
+    op66 = parse_raw_payload("4900300101010066003E004100143222EC142C19060616160C16160C00000000000000000000000000000000000000E1")
+    check(op66 and valid_hseries_frame(op66) and e._is_system_supplemental(op66), "OP66 supplemental sample")
+    e._decode_system_supplemental(op66, persist=False)
+    sysv = e.telemetry["system"]
+    check(sysv["op66_seen_count"] == 1, "OP66 seen counter")
+    check((sysv["otc_c1_low_ambient"], sysv["otc_c1_high_ambient"]) == (0, 20), "OP66 C1 ambient points")
+    check((sysv["otc_c1_water_at_low"], sysv["otc_c1_water_at_high"]) == (50, 34), "OP66 C1 water points")
+    check((sysv["otc_c2_low_ambient"], sysv["otc_c2_water_at_low"]) == (-20, 44), "OP66 C2 signed ambient")
+    check(sysv["otc_mode_raw"] == 0x41, "OP66 regulation-mode byte")
+
+    # AUX freshness must outlive a slow AUX poll interval.
+    slow_cfg = copy.deepcopy(cfg)
+    slow_cfg.setdefault("virtual_remote", {}).update({"aux_poll_enabled": True, "aux_poll_interval": 60.0})
+    slow_cfg.setdefault("telemetry", {}).setdefault("freshness_seconds", {})["aux"] = 60
+    check(ProtocolEngine(slow_cfg, cli)._telemetry_freshness_seconds("aux") >= 150.0, "AUX freshness shorter than poll interval")
+    check(ProtocolEngine(copy.deepcopy(cfg), cli)._telemetry_freshness_seconds("system") == 3900.0, "system freshness default")
+
+    # Passive installation without a Hi-Mit: global availability may follow
+    # live IDU/ODU telemetry when explicitly enabled.
+    class _PubClient:
+        def __init__(self):
+            self.messages = []
+        def publish(self, topic, payload, qos=0, retain=False):
+            self.messages.append((topic, str(payload)))
+            return None
+    for enabled in (False, True):
+        pcfg = copy.deepcopy(cfg)
+        pcfg.setdefault("mqtt", {})["online_without_system_status"] = enabled
+        pe = ProtocolEngine(pcfg, cli)
+        pe.client = _PubClient()
+        pe._publish_telemetry("idu", {"water_out_temperature": 41})
+        online = [m for m in pe.client.messages if m[0].endswith("/availability") and m[1] == "online"]
+        check(bool(online) == enabled, f"passive availability with online_without_system_status={enabled}")
+
     # Firmware-local ACKs are visible on the bridge raw topic, but must not be
     # interpreted as proof that the physical Hi-Mit is still connected.
     cfg.setdefault("virtual_remote", {})["firmware_auto_ack"] = True
@@ -303,6 +339,8 @@ def main():
     discovery_engine._decode_aux_status(aux)
     after = [m for m in discovery_engine.client.messages if m[0] == dhw_discovery_topic]
     check(after and after[-1][1].startswith("{"), "observed AUX temperature was not discovered")
+    sp = [m for m in discovery_engine.client.messages if m[0] == "homeassistant/sensor/hisense_hnet/aux_water_setpoint_heat/config"]
+    check(sp and sp[-1][1].startswith("{"), "effective AUX water setpoint heat was not discovered")
 
     # Periodic AUX polling is gated by the explicit firmware safety flag.
     tick_cli = SimpleNamespace(**vars(cli))
@@ -822,6 +860,9 @@ def main():
     print("  - known lock release frame: OK")
     print("  - WRITE_LOCK1/2 decode: OK")
     print("  - OP60 topology + OP65 controller limits: OK")
+    print("  - OP66 heating-curve (OTC) decode: OK")
+    print("  - AUX freshness >= 2.5x AUX poll interval: OK")
+    print("  - optional passive availability from IDU/ODU telemetry: OK")
     print("  - firmware-local ACK classification / no software double-ACK: OK")
     print("  - AUX/IDU/ODU/F3 telemetry samples + Alessio ODU offsets: OK")
     print("  - OP93/OP94 packed date/time + paired candidate Wh/W decode: OK")
